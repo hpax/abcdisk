@@ -11,8 +11,11 @@ endif
 
 all : abcwrite$(X)
 
-abcwrite$(X): abcwrite.c
-	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $<
+.c.$(O):
+	$(CC) $(CFLAGS) -c -o $@ $<
+
+abcwrite$(X): abcwrite.$(O) util.$(O)
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $^
 
 clean:
 	rm -f abcwrite$(X) *.$(O) *~
