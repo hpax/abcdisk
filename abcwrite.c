@@ -3,14 +3,17 @@
  *
  * Program to build a populated ABC-DOS hard disk image
  */
-#include <stdio.h>
-#include <string.h>
-#include <stdlib.h>
 #include <ctype.h>
-#include <unistd.h>
-#include <sys/types.h>
-#include <sys/stat.h>
 #include <dirent.h>
+#include <limits.h>
+#include <locale.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#include <wchar.h>
+#include <sys/stat.h>
+#include <sys/types.h>
 
 const char *program;
 
@@ -48,9 +51,20 @@ void mark_used(int sector)
  */
 int mangle_name(char *dst, const char *src)
 {
+  static const wchar_t srcset[] =
+    L"0123456789_."
+    L"√âABCDEFGHIJKLMNOPQRSTUVWXYZ√Ñ√ñ√Ö√ú√Ü√ò"
+    L"√©abcdefghijklmnopqrstuvwxyz√§√∂√•√º√¶√∏";
+  static const char dstset[] =
+    "0123456789_."
+    "@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^[\\"
+    "@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^[\\";
   char *d = dst;
   const char *s, *p;
-  char c;
+  wchar_t sc;
+  const wchar_t *scp;
+  char dc;
+  int n;
 
   if ( (p = strrchr(src,'/')) )
     s = p+1;
@@ -60,16 +74,21 @@ int mangle_name(char *dst, const char *src)
   memset(dst, ' ', 11);
   dst[11] = '\0';
 
-  while ( (c = *s++) && d < dst+11 ) {
-    const char *xstr = "…≈ƒ÷‹ÈÂ‰ˆ¸";
-    if ( (p = strchr(xstr, c)) ) {
-      c = "@][\\^@][\\^"[p-xstr];
+  mbtowc(NULL, NULL, 0);	/* Reset the shift state */
+
+  while (d < dst+11 && (n = mbtowc(&sc, s, (size_t)~0)) > 0) {
+    s += n;
+
+    if ( (scp = wcschr(srcset, sc)) ) {
+      dc = dstset[scp - srcset];
+    } else {
+      dc = '_';
     }
 
-    if ( c == '.' )
+    if ( dc == '.' )
       d = dst+8;
     else
-      *d++ = toupper((unsigned char)c);
+      *d++ = dc;
   }
 
   return 0;
@@ -370,6 +389,8 @@ int get_files(const char *dirpath, struct directory *ufd)
 int main(int argc, char *argv[])
 {
   int i;
+
+  setlocale(LC_ALL, "");
 
   program = argv[0];
 
