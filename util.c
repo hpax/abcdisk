@@ -34,7 +34,7 @@ struct disk *allocate_disk(const struct diskfmt *fmt)
   disk->mfd.block = 0;		/* This is the MFD */
 
   /* Post-formatting content? */
-  memset(disk->image, 0xe5, size);
+  memset(disk->image, 0x40, size);
 
   /* Create empty bitmap */
   memset(disk->bitmap, 0, fmt->ntracks);
