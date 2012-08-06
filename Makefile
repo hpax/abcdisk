@@ -1,5 +1,5 @@
 CC	= cc
-CFLAGS	= -W -Wall -Wno-sign-compare -O2 -g
+CFLAGS	= -W -Wall -Wno-sign-compare -O0 -g
 LDFLAGS	=
 ifneq (,$(findstring _NT,$(shell uname -s)))
 O	= obj
