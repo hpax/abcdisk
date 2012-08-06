@@ -9,7 +9,9 @@ O	= o
 X	=
 endif
 
-all : abcwrite$(X) abcread$(X)
+PROGS = abcwrite$(X) abcread$(X) deinter$(X)
+
+all : $(PROGS)
 
 .c.$(O):
 	$(CC) $(CFLAGS) -c -o $@ $<
@@ -20,5 +22,8 @@ abcwrite$(X): abcwrite.$(O) util.$(O) formats.$(O)
 abcread$(X): abcread.$(O) util.$(O) formats.$(O)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $^
 
+deinter$(X): deinter.$(O)
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $^
+
 clean:
-	rm -f abcwrite$(X) abcread$(X) *.$(O) *~
+	rm -f $(PROGS) *.$(O) *~
