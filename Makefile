@@ -1,5 +1,5 @@
 CC	= cc
-CFLAGS	= -W -Wall -Wno-sign-compare -O0 -g
+CFLAGS	= -W -Wall -Wno-sign-compare -O2 -g
 LDFLAGS	=
 ifneq (,$(findstring _NT,$(shell uname -s)))
 O	= obj
@@ -9,7 +9,7 @@ O	= o
 X	=
 endif
 
-PROGS = abcwrite$(X) abcread$(X) deinter$(X)
+PROGS = abcwrite$(X) abcread$(X) deinter$(X) abctext$(X)
 
 all : $(PROGS)
 
