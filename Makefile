@@ -1,5 +1,5 @@
 CC	= cc
-CFLAGS	= -W -Wall -O2 -g
+CFLAGS	= -W -Wall -Wno-sign-compare -O2 -g
 LDFLAGS	=
 ifneq (,$(findstring _NT,$(shell uname -s)))
 O	= obj
@@ -14,7 +14,7 @@ all : abcwrite$(X)
 .c.$(O):
 	$(CC) $(CFLAGS) -c -o $@ $<
 
-abcwrite$(X): abcwrite.$(O) util.$(O)
+abcwrite$(X): abcwrite.$(O) util.$(O) formats.$(O)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $^
 
 clean:
