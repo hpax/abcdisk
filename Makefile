@@ -9,7 +9,7 @@ O	= o
 X	=
 endif
 
-all : abcwrite$(X)
+all : abcwrite$(X) abcread$(X)
 
 .c.$(O):
 	$(CC) $(CFLAGS) -c -o $@ $<
@@ -17,5 +17,8 @@ all : abcwrite$(X)
 abcwrite$(X): abcwrite.$(O) util.$(O) formats.$(O)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $^
 
+abcread$(X): abcread.$(O) util.$(O) formats.$(O)
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $^
+
 clean:
-	rm -f abcwrite$(X) *.$(O) *~
+	rm -f abcwrite$(X) abcread$(X) *.$(O) *~
