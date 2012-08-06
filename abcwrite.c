@@ -415,6 +415,9 @@ struct directory *make_ufd(struct directory *dir, const char *filename)
   ufd->dirsec = header + 512;
   ufd->block = (header - dir->disk->image) >> 8;
 
+  /* The UFD bitmap contains two copies of the self-pointer... */
+  ufd->bitmap[5] = ufd->bitmap[0];
+
   return ufd;
 }
 
