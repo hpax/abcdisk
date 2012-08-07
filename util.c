@@ -27,10 +27,10 @@ struct disk *allocate_disk(const struct diskfmt *fmt)
 
   disk->fmt = fmt;
   disk->image = xmalloc(size);
-  disk->bitmap = disk->image + 14*256;
+  disk->bitmap = disk->image + (fmt->syssec << 8);
   disk->mfd.disk = disk;
-  disk->mfd.bitmap = disk->image + 14*256;
-  disk->mfd.dirsec = disk->image + 16*256;
+  disk->mfd.bitmap = disk->bitmap;
+  disk->mfd.dirsec = disk->bitmap + 2*256;
   disk->mfd.block = 0;		/* This is the MFD */
 
   /* Post-formatting content? */
@@ -47,7 +47,7 @@ struct disk *allocate_disk(const struct diskfmt *fmt)
   for (i = 0; i < starter; i++)
     mark_used(disk, i);
 
-  /* Copy bitmap to backup empty bitmap */
+  /* Copy bitmap to backup empty bitmap (= bad block map) */
   memcpy(disk->bitmap + 256, disk->bitmap, 256);
 
   /* Create MFD directory sectors */
