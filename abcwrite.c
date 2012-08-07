@@ -26,8 +26,7 @@ static int get_cluster(struct disk *disk, unsigned int cluster_hint)
   best = -1;
   bnc = 0;
 
-  nclust = disk->fmt->ntracks
-    << (disk->fmt->track_shift - disk->fmt->cluster_shift);
+  nclust = disk->fmt->sectors << disk->fmt->cluster_shift;
 
   for (i = 0; i < nclust; i++) {
     if (!is_used(disk, i)) {
@@ -196,14 +195,14 @@ create_file(struct directory *dir, const char *mangled_name,
 
   /* Find and create directory entry */
   dirp = -1;
-  for ( dirs = 0 ; dirs < 16 ; dirs++ ) {
+  for ( dirs = 0 ; dirs < disk->fmt->dirsecs ; dirs++ ) {
     if ( dir->bitmap[0xEF+dirs] < 0x10 ) {
       dirp = dir->bitmap[0xEF+dirs]++;
       break;
     }
   }
 
-  if ( dirs == 16 ) {
+  if ( dirs >= disk->fmt->dirsecs ) {
     /* Directory full */
     fprintf(stderr, "%s: directory full\n", program);
     return NULL;
@@ -329,7 +328,8 @@ struct directory *make_ufd(struct directory *dir, const char *filename)
   bitmap[0] = dirs_block & 0xFF;
   bitmap[1] = dirs_block >> 8;
 
-  header = create_file(dir, mangled_name, bitmap, 17*253, 1);
+  header = create_file(dir, mangled_name, bitmap,
+		       (dir->disk->fmt->dirsecs+1)*253, 1);
   if (!header) {
     fprintf(stderr, "%s: header returns NULL\n", program);
     return NULL;
@@ -419,7 +419,7 @@ int main(int argc, char *argv[])
   get_files(&disk->mfd, *argp);
 
   /* Finally, write out image */
-  fwrite(disk->image, 1, fmt->ntracks << (fmt->track_shift + 8), stdout);
+  fwrite(disk->image, 1, fmt->sectors << 8, stdout);
 
   return 0;
 }

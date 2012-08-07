@@ -20,8 +20,9 @@ void *xmalloc(size_t len)
 struct disk *allocate_disk(const struct diskfmt *fmt)
 {
   struct disk *disk = xmalloc(sizeof(struct disk));
-  size_t size = (fmt->ntracks) << (fmt->track_shift + 8);
+  size_t size = fmt->sectors << 8;
   int i, starter;
+  int secperclust = 1 << fmt->cluster_shift;
 
   memset(disk, 0, sizeof *disk);
 
@@ -37,13 +38,15 @@ struct disk *allocate_disk(const struct diskfmt *fmt)
   memset(disk->image, 0x40, size);
 
   /* Create empty bitmap */
-  memset(disk->bitmap, 0, fmt->ntracks);
-  memset(disk->bitmap+fmt->ntracks, 0xff, 239-fmt->ntracks);
-  memset(disk->bitmap+239, 0x01, 16);	/* MFD bitmap */
+  memset(disk->bitmap, 0, 239);
+  for (i = fmt->sectors >> fmt->cluster_shift; i < 239*8; i++)
+    mark_used(disk, i);		/* Mark nonexistent clusters busy */
+  memset(disk->bitmap+239, 0x01, fmt->dirsecs);	/* MFD bitmap */
   disk->bitmap[0xff] = 0x00;
 
-  /* Mark the first 32 sectors used */
-  starter = 32 >> fmt->cluster_shift;
+  /* Mark the first 16/32 sectors used */
+  starter = (fmt->syssec + 2 + fmt->dirsecs + secperclust - 1)
+    >> fmt->cluster_shift;
   for (i = 0; i < starter; i++)
     mark_used(disk, i);
 
@@ -51,9 +54,10 @@ struct disk *allocate_disk(const struct diskfmt *fmt)
   memcpy(disk->bitmap + 256, disk->bitmap, 256);
 
   /* Create MFD directory sectors */
-  for ( i = 16 ; i < 32 ; i++ ) {
-    memset(disk->image+(i << 8), 0x00, 16);
-    memset(disk->image+(i << 8)+16, 0xFF, 240);
+  for (i = 0; i < fmt->dirsecs; i++) {
+    unsigned char *p = disk->image + ((i + fmt->syssec) << 8);
+    memset(p, 0x00, 16);
+    memset(p+16, 0xFF, 240);
   }
 
   return disk;

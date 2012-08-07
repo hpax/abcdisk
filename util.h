@@ -5,10 +5,10 @@
 
 struct diskfmt {
   const char *name;
-  int ntracks;			/* Total tracks (max 238) */
-  unsigned int track_shift;	/* Size of a track in sectors (max 256) */
-  unsigned int cluster_shift;	/* Size of a cluster (typically track/8) */
+  int sectors;			/* Total sectors (max 1911 clusters) */
+  unsigned int cluster_shift;	/* Size of a cluster, log2 */
   int syssec;			/* First system sector (bitmap) */
+  int dirsecs;			/* Number of directory sectors */
 };
 
 struct disk;

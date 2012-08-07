@@ -80,6 +80,14 @@ extract_dir_sector(struct disk *disk, const char *dirpath, int sectnr)
     /* Length of file in sectors, including header block */
     len = sector[2] + (sector[3] << 8);
 
+    /*
+     * Early version of ABC-DOS didn't fill in the length field; those
+     * versions all had cluster size == 1 so we can just read until the
+     * header block runs out...
+     */
+    if (len == 0)
+      len = disk->fmt->sectors;
+
     ufd = !memcmp(sector+12, "Ufd", 3);
     p = filename + sprintf(filename, "%s/", dirpath);
     unmangle_filename(p, sector + 4);
@@ -163,7 +171,7 @@ int main(int argc, char *argv[])
   disk = allocate_disk(fmt);
 
   f = fopen(argp[0], "rb");
-  fread(disk->image, 1, fmt->ntracks << (fmt->track_shift + 8), f);
+  fread(disk->image, 1, fmt->sectors << 8, f);
   fclose(f);
 
   /* Extract files */
