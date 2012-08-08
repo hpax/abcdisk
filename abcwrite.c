@@ -392,34 +392,32 @@ int main(int argc, char *argv[])
 {
   struct disk *disk;
   const struct diskfmt *fmt;
-  const char *fmt_name;
-  char * const *argp;
+  FILE *f;
 
   setlocale(LC_ALL, "");
 
   program = argv[0];
 
-  if (argc > 1 && argv[1][0] == '-') {
-    fmt_name = argv[1]+1;
-    argp = argv + 2;
-  } else {
-    fmt_name = "";
-    argp = argv + 1;
-  }
-
-  fmt = get_format(fmt_name);
-  if (!fmt) {
-    fprintf(stderr, "%s: unknown format: %s\n", program, fmt_name);
-    exit(1);
+  if (argc != 4 || !(fmt = get_format(argv[1]))) {
+    fprintf(stderr, "Usage: %s format indir outfile\n", argv[0]);
+    show_formats(stderr);
+    return 1;
   }
 
   disk = allocate_disk(fmt);
 
   /* Install files */
-  get_files(&disk->mfd, *argp);
+  get_files(&disk->mfd, argv[2]);
 
   /* Finally, write out image */
-  fwrite(disk->image, 1, fmt->sectors << 8, stdout);
+  f = !strcmp(argv[3], "-") ? stdout : fopen(argv[3], "wb");
+  if (!f) {
+    perror(argv[3]);
+    return 1;
+  }
+  fwrite(disk->image, 1, fmt->sectors << 8, f);
+  if (f != stdout)
+    fclose(f);
 
   return 0;
 }

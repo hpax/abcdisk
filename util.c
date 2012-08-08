@@ -55,7 +55,7 @@ struct disk *allocate_disk(const struct diskfmt *fmt)
 
   /* Create MFD directory sectors */
   for (i = 0; i < fmt->dirsecs; i++) {
-    unsigned char *p = disk->image + ((i + fmt->syssec) << 8);
+    unsigned char *p = disk->mfd.dirsec + ((i + fmt->syssec) << 8);
     memset(p, 0x00, 16);
     memset(p+16, 0xFF, 240);
   }

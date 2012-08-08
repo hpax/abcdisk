@@ -2,9 +2,11 @@
 #define UTIL_H
 
 #include <stdlib.h>
+#include <stdio.h>
 
 struct diskfmt {
   const char *name;
+  unsigned char c, h, s;
   int sectors;			/* Total sectors (max 1911 clusters) */
   unsigned int cluster_shift;	/* Size of a cluster, log2 */
   int syssec;			/* First system sector (bitmap) */
@@ -28,6 +30,7 @@ struct disk {
 };
 
 const struct diskfmt *get_format(const char *);
+void show_formats(FILE *);
 struct disk *allocate_disk(const struct diskfmt *fmt);
 
 extern const char *program;

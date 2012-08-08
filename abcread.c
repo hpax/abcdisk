@@ -138,8 +138,6 @@ int main(int argc, char *argv[])
 {
   struct disk *disk;
   const struct diskfmt *fmt;
-  const char *fmt_name;
-  char * const *argp;
   FILE *f;
   int i;
 
@@ -147,36 +145,22 @@ int main(int argc, char *argv[])
 
   program = argv[0];
 
-  if (argc > 1 && argv[1][0] == '-') {
-    fmt_name = argv[1]+1;
-    argp = argv + 2;
-    argc -= 2;
-  } else {
-    fmt_name = "";
-    argp = argv + 1;
-    argc--;
-  }
-
-  fmt = get_format(fmt_name);
-  if (!fmt) {
-    fprintf(stderr, "%s: unknown format: %s\n", program, fmt_name);
-    exit(1);
-  }
-
-  if (argc < 2) {
-    fprintf(stderr, "Usage: %s [-format] file outdir\n", program);
+  if (argc != 4 || !(fmt = get_format(argv[1]))) {
+    fprintf(stderr, "Usage: %s format file outdir\n", program);
+    show_formats(stderr);
     exit(1);
   }
 
   disk = allocate_disk(fmt);
 
-  f = fopen(argp[0], "rb");
+  f = !strcmp(argv[2], "-") ? stdin : fopen(argv[2], "rb");
   fread(disk->image, 1, fmt->sectors << 8, f);
-  fclose(f);
+  if (f != stdin)
+    fclose(f);
 
   /* Extract files */
   for (i = 0; i < 16; i++)
-    extract_dir_sector(disk, argp[1], i+16);
+    extract_dir_sector(disk, argv[3], i+16);
 
   return 0;
 }
