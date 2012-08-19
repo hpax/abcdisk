@@ -16,7 +16,6 @@ static const struct diskfmt formats[] =
     { "fd4d",       F( 40,2,16), 0,  6, { 8, 16 },  8 },
     { "dd84",       F( 40,2,16), 0,  6, { 8, 16 },  8 },
     { "abc832",     F( 80,2,16), 2, 14, { 16, 0 }, 16 },
-    { "abc832",     F( 80,2,16), 2, 14, { 16, 0 }, 16 },
     { "abc834",     F( 80,2,16), 2, 14, { 16, 0 }, 16 },
     /* XXX: right?  I have seen a claim one track "disappears"... */
     { "abc838",     F( 77,2,26), 2, 14, { 16, 0 }, 16 },
