@@ -10,6 +10,7 @@ struct diskfmt {
   int sectors;			/* Total sectors (max 1911 clusters) */
   unsigned int cluster_shift;	/* Size of a cluster, log2 */
   int syssec;			/* First system sector (bitmap) */
+  int dirsec[2];		/* First directory sector (main, backup) */
   int dirsecs;			/* Number of directory sectors */
 };
 

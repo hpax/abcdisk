@@ -409,6 +409,13 @@ int main(int argc, char *argv[])
   /* Install files */
   get_files(&disk->mfd, argv[2]);
 
+  /* Create backup MFD if it exists */
+  if (fmt->dirsec[1]) {
+    memcpy(disk->image + (fmt->dirsec[1] << 8),
+	   disk->image + (fmt->dirsec[0] << 8),
+	   fmt->dirsecs << 8);
+  }
+
   /* Finally, write out image */
   f = !strcmp(argv[3], "-") ? stdout : fopen(argv[3], "wb");
   if (!f) {
