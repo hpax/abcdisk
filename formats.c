@@ -13,6 +13,8 @@ static const struct diskfmt formats[] =
     { "dd82",	    F( 40,1,16), 0,  6, { 8, 16 },  8 },
     { "abc830",     F( 40,1,16), 0,  6, { 8, 16 },  8 },
     { "abc830-ufd", F( 40,1,16), 0,  6, { 16, 0 }, 16 },
+    { "fd4d",       F( 40,2,16), 0,  6, { 8, 16 },  8 },
+    { "dd84",       F( 40,2,16), 0,  6, { 8, 16 },  8 },
     { "abc832",     F( 80,2,16), 2, 14, { 16, 0 }, 16 },
     { "abc832",     F( 80,2,16), 2, 14, { 16, 0 }, 16 },
     { "abc834",     F( 80,2,16), 2, 14, { 16, 0 }, 16 },
@@ -44,7 +46,7 @@ void show_formats(FILE *f)
   fprintf(f, "Format        Tracks  Sides  Sec/trk  Cluster  Sectors  Total  System\n");
 
   for (i = 0, fmt = formats; i < nformats; i++, fmt++) {
-    fprintf(f, "%-13s %4d %6d %7d %9d %9d %6dK %2d/%2d\n",
+    fprintf(f, "%-13s %4d %6d %7d %9d %9d %6dK %3d/%2d\n",
 	    fmt->name, fmt->c, fmt->h, fmt->s,
 	    1 << fmt->cluster_shift,
 	    fmt->sectors, fmt->sectors >> 2, fmt->syssec, fmt->dirsec[0]);
