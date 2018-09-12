@@ -354,7 +354,7 @@ int get_files(struct directory *ufd, const char *dirpath)
   }
 
   while ( (de = readdir(d)) ) {
-    if ( !strcmp(de->d_name, ".") || !strcmp(de->d_name, "..") )
+    if (de->d_name[0] == '.')
       continue;
 
     sprintf(filename, "%s/%s", dirpath, de->d_name);
