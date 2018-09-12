@@ -178,6 +178,9 @@ create_file(struct directory *dir, const char *mangled_name,
   int blockno, cleft;
   unsigned char *header, *hdata, *dp;
 
+  if (!data)
+    return NULL;		/* No data, not even an empty buffer */
+
   nblocks = (size+252)/253 + 1;
   secperclust = 1 << disk->fmt->cluster_shift;
   clusters = (nblocks + secperclust - 1) >> disk->fmt->cluster_shift;
@@ -328,7 +331,7 @@ struct directory *make_ufd(struct directory *dir, const char *filename)
     fprintf(stderr, "%s: discontiguous UFD (disk too fragmented)\n", program);
     return NULL;
   }
-  
+
   ufd->bitmap = header + 256;
   ufd->dirsec = header + 512;
   ufd->block = (header - dir->disk->image) >> 8;
@@ -348,9 +351,20 @@ int get_files(struct directory *ufd, const char *dirpath)
   char filename[4096];
   struct directory *subdir;
 
-  if ( !(d = opendir(dirpath)) ) {
-    perror(dirpath);
-    return -1;
+  d = opendir(dirpath);
+  if (!d) {
+    /* Directory error or not a directory */
+
+    int err = errno;
+    int rv;
+
+    /* Is it a single file? */
+    rv = copy_file(ufd, dirpath);
+    if (rv) {
+      errno = err;
+      perror(dirpath);
+    }
+    return rv;
   }
 
   while ( (de = readdir(d)) ) {
@@ -417,4 +431,3 @@ int main(int argc, char *argv[])
 
   return 0;
 }
-
