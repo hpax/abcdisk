@@ -3,17 +3,6 @@
  *
  * Program to build a populated ABC-DOS hard disk image
  */
-#include <ctype.h>
-#include <dirent.h>
-#include <limits.h>
-#include <locale.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#include <unistd.h>
-#include <wchar.h>
-#include <sys/stat.h>
-#include <sys/types.h>
 #include "util.h"
 
 /*
