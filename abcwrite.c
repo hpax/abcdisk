@@ -419,7 +419,8 @@ int main(int argc, char *argv[])
   disk = allocate_disk(fmt);
 
   /* Install files */
-  get_files(&disk->mfd, argv[2]);
+  if (get_files(&disk->mfd, argv[2]))
+    return 1;			/* No files to be had */
 
   /* Create backup MFD if it exists */
   if (fmt->dirsec[1]) {
