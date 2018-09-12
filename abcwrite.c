@@ -348,8 +348,9 @@ int get_files(struct directory *ufd, const char *dirpath)
   struct stat st;
   DIR *d;
   struct dirent *de;
-  char filename[4096];
   struct directory *subdir;
+  size_t dirlen, filelen;
+  char *filename;
 
   d = opendir(dirpath);
   if (!d) {
@@ -367,11 +368,18 @@ int get_files(struct directory *ufd, const char *dirpath)
     return rv;
   }
 
+  dirlen = strlen(dirpath);
+
   while ( (de = readdir(d)) ) {
     if (de->d_name[0] == '.')
       continue;
 
-    sprintf(filename, "%s/%s", dirpath, de->d_name);
+    filelen = strlen(de->d_name);
+    filename = xmalloc(dirlen + filelen + 2);
+    memcpy(filename, dirpath, dirlen);
+    filename[dirlen] = '/';
+    memcpy(filename+dirlen+1, de->d_name, filelen+1);
+
     if ( stat(filename, &st) ) {
       perror(filename);
       continue;
@@ -385,6 +393,7 @@ int get_files(struct directory *ufd, const char *dirpath)
     } else {
       copy_file(ufd, filename);
     }
+    free(filename);
   }
   closedir(d);
 
