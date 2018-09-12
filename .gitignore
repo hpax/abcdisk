@@ -1,0 +1,12 @@
+*.o
+*.u
+*.obj
+*.exe
+*.s
+*.i
+*~
+#*
+abcwrite
+abcread
+deinter
+abctext
