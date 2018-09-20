@@ -3,17 +3,6 @@
  *
  * Program to build a populated ABC-DOS hard disk image
  */
-#include <ctype.h>
-#include <dirent.h>
-#include <limits.h>
-#include <locale.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#include <unistd.h>
-#include <wchar.h>
-#include <sys/stat.h>
-#include <sys/types.h>
 #include "util.h"
 
 /*
@@ -189,6 +178,9 @@ create_file(struct directory *dir, const char *mangled_name,
   int blockno, cleft;
   unsigned char *header, *hdata, *dp;
 
+  if (!data)
+    return NULL;		/* No data, not even an empty buffer */
+
   nblocks = (size+252)/253 + 1;
   secperclust = 1 << disk->fmt->cluster_shift;
   clusters = (nblocks + secperclust - 1) >> disk->fmt->cluster_shift;
@@ -339,7 +331,7 @@ struct directory *make_ufd(struct directory *dir, const char *filename)
     fprintf(stderr, "%s: discontiguous UFD (disk too fragmented)\n", program);
     return NULL;
   }
-  
+
   ufd->bitmap = header + 256;
   ufd->dirsec = header + 512;
   ufd->block = (header - dir->disk->image) >> 8;
@@ -356,19 +348,38 @@ int get_files(struct directory *ufd, const char *dirpath)
   struct stat st;
   DIR *d;
   struct dirent *de;
-  char filename[4096];
   struct directory *subdir;
+  size_t dirlen, filelen;
+  char *filename;
 
-  if ( !(d = opendir(dirpath)) ) {
-    perror(dirpath);
-    return -1;
+  d = opendir(dirpath);
+  if (!d) {
+    /* Directory error or not a directory */
+
+    int err = errno;
+    int rv;
+
+    /* Is it a single file? */
+    rv = copy_file(ufd, dirpath);
+    if (rv) {
+      errno = err;
+      perror(dirpath);
+    }
+    return rv;
   }
 
+  dirlen = strlen(dirpath);
+
   while ( (de = readdir(d)) ) {
-    if ( !strcmp(de->d_name, ".") || !strcmp(de->d_name, "..") )
+    if (de->d_name[0] == '.')
       continue;
 
-    sprintf(filename, "%s/%s", dirpath, de->d_name);
+    filelen = strlen(de->d_name);
+    filename = xmalloc(dirlen + filelen + 2);
+    memcpy(filename, dirpath, dirlen);
+    filename[dirlen] = '/';
+    memcpy(filename+dirlen+1, de->d_name, filelen+1);
+
     if ( stat(filename, &st) ) {
       perror(filename);
       continue;
@@ -382,6 +393,7 @@ int get_files(struct directory *ufd, const char *dirpath)
     } else {
       copy_file(ufd, filename);
     }
+    free(filename);
   }
   closedir(d);
 
@@ -407,7 +419,8 @@ int main(int argc, char *argv[])
   disk = allocate_disk(fmt);
 
   /* Install files */
-  get_files(&disk->mfd, argv[2]);
+  if (get_files(&disk->mfd, argv[2]))
+    return 1;			/* No files to be had */
 
   /* Create backup MFD if it exists */
   if (fmt->dirsec[1]) {
@@ -428,4 +441,3 @@ int main(int argc, char *argv[])
 
   return 0;
 }
-
