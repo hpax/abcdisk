@@ -20,7 +20,7 @@ RM_F		= rm -f
 O		= @OBJEXT@
 X		= @EXEEXT@
 
-PROGS = abcwrite$(X) abcread$(X) deinter$(X) abctext$(X)
+PROGS = abcwrite$(X) abcread$(X) deinter$(X) abctext$(X) ithabs$(X)
 
 all : $(PROGS)
 
@@ -37,6 +37,9 @@ abctext$(X): deinter.$(O)
 	$(CC) $(LDFLAGS) -o $@ $^
 
 deinter$(X): deinter.$(O)
+	$(CC) $(LDFLAGS) -o $@ $^
+
+ithabs$(X): ithabs.$(O)
 	$(CC) $(LDFLAGS) -o $@ $^
 
 clean:

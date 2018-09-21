@@ -1,7 +1,4 @@
-#include <stdio.h>
-#include <ctype.h>
-#include <string.h>
-#include <inttypes.h>
+#include "compiler.h"
 
 #define MAXLINE BUFSIZ
 
@@ -107,7 +104,7 @@ static void write_buffer(FILE *out, uint8_t *buf, int buf_len, int buf_address, 
  
   spaceinrecord -= (buf_len + sizeof hdr + 1);
 
-  if ( spaceinrecord < sizeof hdr + 4 ) {
+  if ( spaceinrecord < (int)sizeof hdr + 4 ) {
     putc(0xff, out);
     spaceinrecord--;
     putc(0x00, out);
@@ -169,7 +166,7 @@ writeabs(FILE *out, uint8_t *data, uint8_t *isset, uint16_t entry_point)
 }
 
 /* This obviously assumes a modern computer... */
-int ithabs(FILE *in, FILE *out, uint16_t entry_point)
+static void ithabs(FILE *in, FILE *out, uint16_t entry_point)
 {
   uint8_t data[65536];		/* All the data read from the file */
   uint8_t isset[65536];		/* To write or not to write... */
@@ -205,6 +202,7 @@ int main(int argc, char *argv[])
 
   entry_point = (uint16_t)strtoul(argv[3], NULL, 0);
 
-  return !ithabs(in, out, entry_point);
+  ithabs(in, out, entry_point);
+  return 0;			/* XXX: add error checking */
 }
 
