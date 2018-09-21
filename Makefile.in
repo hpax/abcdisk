@@ -1,0 +1,40 @@
+top_srcdir      = @top_srcdir@
+srcdir          = @srcdir@
+VPATH           = @srcdir@
+prefix          = @prefix@
+exec_prefix     = @exec_prefix@
+bindir          = @bindir@
+mandir          = @mandir@
+datarootdir     = @datarootdir@
+
+CC		= @CC@
+CPPFLAGS	= @CPPFLAGS@ @DEFS@ -I.
+CFLAGS		= $(CPPFLAGS) @CFLAGS@
+LDFLAGS		= $(CFLAGS) @LDFLAGS@
+LIBS		= @LIBS@
+
+MKDIR		= @MKDIR_P@
+PERL		= perl
+RM_F		= rm -f
+
+O		= @OBJEXT@
+X		= @EXEEXT@
+
+PROGS = abcwrite$(X) abcread$(X) deinter$(X) abctext$(X)
+
+all : $(PROGS)
+
+.c.$(O):
+	$(CC) $(CFLAGS) -c -o $@ $<
+
+abcwrite$(X): abcwrite.$(O) util.$(O) formats.$(O) clib/dirent.$(O)
+	$(CC) $(LDFLAGS) -o $@ $^
+
+abcread$(X): abcread.$(O) util.$(O) formats.$(O)
+	$(CC) $(LDFLAGS) -o $@ $^
+
+deinter$(X): deinter.$(O)
+	$(CC) $(LDFLAGS) -o $@ $^
+
+clean:
+	rm -f $(PROGS) *.$(O) *~

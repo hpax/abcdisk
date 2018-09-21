@@ -12,9 +12,7 @@ abctext
 abcwrite
 deinter
 /autoconf/aclocal.m4
-/autoconf/compile
-/autoconf/config.*
-/autoconf/install-sh
+/autoconf/aux
 /config/config.h
 /config/config.h.in
 /config.log

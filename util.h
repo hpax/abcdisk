@@ -1,29 +1,7 @@
 #ifndef UTIL_H
 #define UTIL_H
 
-#include <stdlib.h>
-#include <stdio.h>
-#include <string.h>
-#include <ctype.h>
-#include <errno.h>
-#include <limits.h>
-#include <locale.h>
-#include <wchar.h>
-#include <sys/stat.h>
-
-#if defined(__WIN32__) && !defined(__cygwin__)
-# define IS_WINDOWS 1
-#endif
-
-#if IS_WINDOWS
-# include <direct.h>
-# include <io.h>
-# include "windir.h"
-# define mkdir(x,y) _mkdir(x)
-#else
-# include <dirent.h>
-# include <unistd.h>
-#endif
+#include "compiler.h"
 
 struct diskfmt {
   const char *name;

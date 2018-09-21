@@ -10,14 +10,14 @@
 
 #include "util.h"
 
-#ifdef IS_WINDOWS
+#ifndef HAVE_DIRENT_H
 
 #ifdef __cplusplus
 extern "C"
 {
 #endif
 
-typedef ptrdiff_t handle_type; /* C99's intptr_t not sufficiently portable */
+typedef intptr_t handle_type;
 
 struct DIR
 {
@@ -144,4 +144,4 @@ void rewinddir(DIR *dir)
     But that said, if there are any problems please get in touch.
 
 */
-#endif /* IS_WINDOWS */
+#endif /* HAVE_DIRENT_H */

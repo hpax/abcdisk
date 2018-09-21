@@ -10,7 +10,7 @@
  */
 static int get_cluster(struct disk *disk, unsigned int cluster_hint)
 {
-  int nclust, i, x, nc, best, bnc;
+  unsigned int nclust, i, x, nc, best, bnc;
 
   best = -1;
   bnc = 0;
@@ -49,7 +49,7 @@ static int get_cluster(struct disk *disk, unsigned int cluster_hint)
 /*
  * Returns 0 for OK, -1 for failure
  */
-int mangle_name(char *dst, const char *src)
+static int mangle_name(char *dst, const char *src)
 {
   static const wchar_t srcset[] =
     L"0123456789_."
@@ -98,7 +98,7 @@ int mangle_name(char *dst, const char *src)
  * Get the contents of a file, and guess whether or not it's a text file
  */
 
-unsigned char *read_file(const char *filename, int *sizep)
+static unsigned char *read_file(const char *filename, int *sizep)
 {
   FILE *f = fopen(filename, "rb");
   unsigned char buffer[256];
@@ -282,7 +282,7 @@ create_file(struct directory *dir, const char *mangled_name,
 /*
  * Copy a file
  */
-int copy_file(struct directory *dir, const char *filename)
+static int copy_file(struct directory *dir, const char *filename)
 {
   int size;
   char mangled_name[12];
@@ -301,7 +301,7 @@ int copy_file(struct directory *dir, const char *filename)
 /*
  * Create a UFD
  */
-struct directory *make_ufd(struct directory *dir, const char *filename)
+static struct directory *make_ufd(struct directory *dir, const char *filename)
 {
   char mangled_name[12];
   unsigned char bitmap[253];
@@ -343,7 +343,7 @@ struct directory *make_ufd(struct directory *dir, const char *filename)
 }
 
 /* Copy files as given by tree on stdin */
-int get_files(struct directory *ufd, const char *dirpath)
+static int get_files(struct directory *ufd, const char *dirpath)
 {
   struct stat st;
   DIR *d;
