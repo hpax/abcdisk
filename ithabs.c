@@ -2,6 +2,16 @@
 
 #define MAXLINE BUFSIZ
 
+struct abs_data_hdr {
+  uint8_t type;		/* 0 for data */
+  uint8_t data_bytes;
+  uint8_t zero;		/* Reserved */
+  uint8_t addrh;
+  uint8_t addrhx;
+  uint8_t addrl;
+  uint8_t addrlx;
+};
+
 static long gethex(char **p, uint8_t *csum)
 {
   unsigned int v;
@@ -74,15 +84,7 @@ static void readith(FILE *in, uint8_t *data, uint8_t *isset)
 static void write_buffer(FILE *out, uint8_t *buf, int buf_len, int buf_address, int *spaceinrecord_ptr)
 {
   int spaceinrecord = *spaceinrecord_ptr;
-  struct abs_data_hdr {
-    uint8_t type;		/* 0 for data */
-    uint8_t data_bytes;
-    uint8_t zero;		/* Reserved */
-    uint8_t addrh;
-    uint8_t addrhx;
-    uint8_t addrl;
-    uint8_t addrlx;
-  } hdr;
+  struct abs_data_hdr hdr;
   uint8_t csum;
   int i;
 
@@ -128,15 +130,6 @@ writeabs(FILE *out, uint8_t *data, uint8_t *isset, uint16_t entry_point)
   uint8_t buf[256];
   int buf_address   = 0;
   int buf_len       = 0;
-  struct abs_entry_hdr {
-    uint8_t type;		/* 0 for data */
-    uint8_t data_bytes;		/* 0 for the entry point */
-    uint8_t zero;		/* Reserved */
-    uint8_t addrh;
-    uint8_t addrhx;
-    uint8_t addrl;
-    uint8_t addrlx;
-  } hdr;
 
   for ( addr = 0 ; addr < 65536 ; addr++ ) {
     if ( isset[addr] ) {
