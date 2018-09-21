@@ -21,13 +21,19 @@ O		= @OBJEXT@
 X		= @EXEEXT@
 
 PROGS = abcwrite$(X) abcread$(X) deinter$(X) abctext$(X) ithabs$(X)
+HDRS  = $(wildcard *.h)
+
+BINO  = $(patsubst %.asm,%.$(O),$(wildcard asmsrc/*.asm))
 
 all : $(PROGS)
 
-.c.$(O):
+asmsrc/%.(O): asmsrc/%.c asmsrc/%.h
 	$(CC) $(CFLAGS) -c -o $@ $<
 
-abcwrite$(X): abcwrite.$(O) util.$(O) formats.$(O) clib/dirent.$(O)
+%.$(O): %.c $(HDRS)
+	$(CC) $(CFLAGS) -c -o $@ $<
+
+abcwrite$(X): abcwrite.$(O) util.$(O) formats.$(O) clib/dirent.$(O) $(BINO)
 	$(CC) $(LDFLAGS) -o $@ $^
 
 abcread$(X): abcread.$(O) util.$(O) formats.$(O)
@@ -43,4 +49,4 @@ ithabs$(X): ithabs.$(O)
 	$(CC) $(LDFLAGS) -o $@ $^
 
 clean:
-	rm -f $(PROGS) *.$(O) *~
+	rm -f $(PROGS) asmsrc/*.$(O) *.$(O) *~
