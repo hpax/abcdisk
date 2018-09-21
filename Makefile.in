@@ -33,6 +33,9 @@ abcwrite$(X): abcwrite.$(O) util.$(O) formats.$(O) clib/dirent.$(O)
 abcread$(X): abcread.$(O) util.$(O) formats.$(O)
 	$(CC) $(LDFLAGS) -o $@ $^
 
+abctext$(X): deinter.$(O)
+	$(CC) $(LDFLAGS) -o $@ $^
+
 deinter$(X): deinter.$(O)
 	$(CC) $(LDFLAGS) -o $@ $^
 

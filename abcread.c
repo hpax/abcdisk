@@ -3,17 +3,13 @@
  *
  * Program to extract the contents from an ABC/UFD-DOS filesystem
  */
-#include <ctype.h>
-#include <limits.h>
-#include <locale.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#include <unistd.h>
-#include <wchar.h>
-#include <sys/stat.h>
-#include <sys/types.h>
 #include "util.h"
+
+#ifdef HAVE__MKDIR
+# define make_dir(x) _mkdir(x)
+#else
+# define make_dir(x) mkdir((x), 0777)
+#endif
 
 static void unmangle_filename(char *out, const unsigned char *in)
 {
@@ -92,7 +88,7 @@ extract_dir_sector(struct disk *disk, const char *dirpath, int sectnr)
     unmangle_filename(p, sector + 4);
 
     if (ufd)
-      mkdir(filename, 0777);
+      make_dir(filename);
     else
       f = fopen(filename, "wb");
 
