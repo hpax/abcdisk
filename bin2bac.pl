@@ -31,9 +31,12 @@ sub bacstmt80($$$) {
 # data block, the packed relocations, and the final
 # position of the address pointer.
 sub pack_relocs($$) {
-    my($data, $bin_relocs) = @_;
-    my @relocs = sort { $a <=> $b } unpack('v*', $bin_relocs);
+    my($data, $bin_relocs, $offset) = @_;
     my $l = length($data);
+
+    my @relocs = unpack('v*', $bin_relocs);
+    @relocs = map { $_ + $offset } @relocs;
+    @relocs = sort { $a <=> $b } @relocs;
 
     my $ptr = 0;		# Address pointer
     my $prels = '';		# Packed relocations
@@ -58,7 +61,7 @@ sub pack_relocs($$) {
 	}
 
 	# Adjust data bytes to make relocations self-relative
-	my $a = unpack("v", substr($data, $rel, 2));
+	my $a = unpack("v", substr($data, $rel, 2)) + $offset;
 	substr($data, $rel, 2) = pack("v", $a - $rel);
 
 	$ptr = $rel + 2;
@@ -70,7 +73,7 @@ sub pack_relocs($$) {
 }
 
 sub makebac80($$$$) {
-    my($data, $addr, $entrypt, $relocs) = @_;
+    my($data, $addr, $entrypt, $relocs, $driver) = @_;
 
     my $bld;
 
@@ -91,11 +94,22 @@ sub makebac80($$$$) {
 	# Default to entry = BOFA
 	$entrypt = 0 unless(defined($entrypt));
 
-	# Raw data length, must be recorded before pack_relocs()
+	my $relptr;
+	my $baspfx = '';
+
+	if (!$driver) {
+	    $baspfx = "\x0b\x01\x00\x84\xc7" . pack("v",$entrypt) .
+		"\xce\x3a\xba\x0d\x01";
+	    $relocs = pack("v", -7) . $relocs;
+	}
+
+	$data = $baspfx . $data;
+	# Raw data length including baspfx;
+	# must be recorded before pack_relocs()
 	my $data_len = length($data);
 
-	my $relptr;
-	($data, $relocs, $relptr) = pack_relocs($data, $relocs);
+	($data, $relocs, $relptr) =
+	    pack_relocs($data, $relocs, length($baspfx));
 	$data .= $reldata;
 
 	$bld  = "\x01\xc9\x00\xc5\x2a\x1c\xfe\xe5\x5d\x54\x4e\x09";
@@ -226,6 +240,7 @@ sub intval($) {
 my $abc800 = 0;
 my $reserve = 0;
 my $bss = 0;
+my $driver = 0;			# It's a device driver
 
 while ($ARGV[0] =~ /^-/) {
     my $opt = shift;
@@ -237,6 +252,8 @@ while ($ARGV[0] =~ /^-/) {
 	$bss = intval(shift);
     } elsif ($opt =~ /^--?reserve$/i) {
 	$reserve = intval(shift);
+    } elsif ($opt =~ /^--?driver$/i) {
+	$driver = 1;
     } else {
 	die "$0: Unknown option: $opt\n";
     }
@@ -245,7 +262,7 @@ while ($ARGV[0] =~ /^-/) {
 ($file, $org, $entry, $entryname) = @ARGV;
 
 if (!defined($file)) {
-    die "Usage: $0 [-80|-800] [-reserve bytes]\n".
+    die "Usage: $0 [--80|--800] [--reserve bytes] [--driver]\n".
 	"       inputfile {load_addr|relocfile} [entrypoint|deffile [entryname]]\n";
 }
 
@@ -297,7 +314,10 @@ if ($bss) {
 }
 
 if ($abc800) {
+    if ($driver && !$reserve) {
+	$reserve = length($dd);
+    }
     print makebac800($dd, $entry, $relocs, $reserve);
 } else {
-    print makebac80($dd, $org, $entry, $relocs);
+    print makebac80($dd, $org, $entry, $relocs, $driver);
 }
