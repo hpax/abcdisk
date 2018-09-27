@@ -4,8 +4,13 @@
 
 use bytes;
 use strict;
+use File::Spec;
 
-my ($prefix, $bin, $map, $c, $h) = @ARGV;
+my ($prefix, $bin, $map, $c, $h, $i) = @ARGV;
+
+if (!defined($h)) {
+    die "Usage: $0 prefix file.bin file.map file.c file.h [common.h]\n";
+}
 
 open(BIN, '<:raw', $bin) or die;
 open(MAP, '<', $map) or die;
@@ -68,3 +73,28 @@ for (my $i = 0; $i < $binlen; $i++) {
 printf C "\n};\n";
 
 close(C);
+
+if ($i) {
+    # See if we need to append this to the common include file
+    my ($ivol,$idir,$ifile) = File::Spec->splitpath($i);
+    my $habs = File::Spec->rel2abs($h);
+    my $found = 0;
+    $idir = File::Spec->catdir($ivol, $idir) if ($ivol ne '');
+
+    open(I, '+>>', $i) or die;
+    while (defined(my $line = <I>)) {
+	chomp $line;
+	if ($line =~ /^\s*\#\s*include\s+\"(.*)\"\s*$/) {
+	    my $iabs = File::Spec->rel2abs($1, $idir);
+	    $found = 1 if ($habs eq $iabs);
+	}
+    }
+
+    if (!$found) {
+	# Need to add this header to the common include file
+	printf I "#include \"%s\"\n", File::Spec->abs2rel($habs, $idir);
+    }
+    close(I);
+}
+
+exit(0);

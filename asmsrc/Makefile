@@ -9,15 +9,27 @@ PERL	= perl
 .SUFFIXES:
 .SUFFIXES: .c .h .o .i .s .asm .bin .lis .lst .def .map .sym
 
-all:	bac80.c bac80r.c bac800.c
+INFILES := $(wildcard *.asm)
+OUTC    := $(patsubst %.asm,%.c,$(INFILES))
+OUTH    := $(patsubst %.asm,%.h,$(INFILES))
+COMMONH := asmsrc.h
+
+OUTFILES := $(OUTC) $(OUTH) $(COMMONH)
+
+all:	$(OUTFILES)
+
+$(COMMONH): $(OUTH)
+	: $(COMMONH) generated as side effect
 
 .PRECIOUS: %.bin %.map
 %.bin %.map: %.asm
 	$(Z80ASM) -b -g -l -m -s $<
 
 %.c %.h: %.bin %.map mkcsrc.pl
-	$(PERL) mkcsrc.pl $* $*.bin $*.map $*.c $*.h
+	$(PERL) mkcsrc.pl $* $*.bin $*.map $*.c $*.h $(COMMONH)
 
 clean:
-	rm -f *.c *.h *.o *.lis *.lst *.def *.map *.sym *.bak *~
+	rm -f *.o *.lis *.lst *.def *.sym
 
+spotless: clean
+	rm -f *.c *.h *.bin *.map *.bak *~
