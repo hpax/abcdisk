@@ -225,14 +225,17 @@ sub intval($) {
 
 my $abc800 = 0;
 my $reserve = 0;
+my $bss = 0;
 
 while ($ARGV[0] =~ /^-/) {
     my $opt = shift;
-    if ($opt eq '-80') {
+    if ($opt =~ /^--?(abc)?80$/i) {
 	$abc000 = 0;
-    } elsif ($opt eq '-800') {
+    } elsif ($opt =~ /^--?(abc)80[026]$/i) {
 	$abc800 = 1;
-    } elsif ($opt eq '-reserve') {
+    } elsif ($opt =~ /^--?bss$/i) {
+	$bss = intval(shift);
+    } elsif ($opt =~ /^--?reserve$/i) {
 	$reserve = intval(shift);
     } else {
 	die "$0: Unknown option: $opt\n";
@@ -286,6 +289,11 @@ if (defined($relocfile)) {
     close(REL);
 } elsif (defined($org) && $abc800) {
     die "$0: abc800 only supported as relocatable\n";
+}
+
+if ($bss) {
+    # Pad output with zeroes for a .bss section
+    $dd .= ('\0' x $bss);
 }
 
 if ($abc800) {
