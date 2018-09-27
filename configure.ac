@@ -51,6 +51,9 @@ dnl assume all compilers support common, and this will help find those
 dnl problems.  This also works around an OSX linker problem.
 PA_ADD_CFLAGS([-fno-common])
 
+dnl No need for super strict IEEE compatibility
+PA_ADD_CFLAGS([-ffast-math])
+
 dnl Can we drop unneeded libraries?
 PA_ADD_LDFLAGS([-Wl,--as-needed])
 
