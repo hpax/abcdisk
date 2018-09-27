@@ -51,6 +51,9 @@ dnl assume all compilers support common, and this will help find those
 dnl problems.  This also works around an OSX linker problem.
 PA_ADD_CFLAGS([-fno-common])
 
+dnl Can we drop unneeded libraries?
+PA_ADD_LDFLAGS([-Wl,--as-needed])
+
 dnl Compiler intrinsics
 PA_ADD_HEADERS(intrin.h)
 PA_HAVE_FUNC(__builtin_expect, (1,1))
@@ -81,6 +84,9 @@ AC_CHECK_TYPES(mode_t)
 dnl Windows directory handling
 AC_CHECK_FUNCS(_mkdir)
 AC_CHECK_FUNCS([_findfirst _findfirst64])
+
+dnl Math
+AC_SEARCH_LIBS(exp, [m])
 
 dnl Programs
 AC_PROG_MKDIR_P

@@ -20,6 +20,7 @@ abctext
 abcwrite
 deinter
 ithabs
+casdecode
 /autoconf/aclocal.m4
 /autoconf/aux
 /config/config.h
