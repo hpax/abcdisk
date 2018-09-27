@@ -13,6 +13,7 @@
 *.sym
 *.def
 *.zip
+*.err
 /asmsrc/*.c
 /asmsrc/*.h
 abcread

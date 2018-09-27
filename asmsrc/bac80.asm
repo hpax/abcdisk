@@ -1,31 +1,24 @@
-	org 0			; This code must be position-independent
+;;
+;; ABC80 .bac loader loading ad a fixed address
+;;
 
-	defc BOFA=65052
-	defc LOAD=0DDDDh	; Load address placeholder
-	defc ENTRY=0BBBBh	; Entrypoint address placeholder
+#include "setup80.inc"
+
+_start:
+	ld bc,END		; END address in BASIC
+	push bc			; Push on stack as return address
 
 	ld hl,(BOFA)
-	ld b,0
-	ld c,(hl)		; BC <- length of BASIC prefix
+	ld c,(hl)		; BC <- length of BASIC prefix (B = 0 here)
 	add hl,bc
 
-	ld de,LOAD
+set_load_addr:
+	defc LOAD=set_load_addr+1
+	ld de,0			; Load address
 
-	; Get data block length
-loop:
-	ld a,(hl)
-	sub 8
-	jp c,ENTRY		; END is a shorter line than any data line
+#include "copy80.inc"
 
-	; Skip length byte + line number (2 bytes) + string opcode (3 bytes)
-	ld c,6
-	add hl,bc
-
-	; Copy remaining data
-	ld c,a
-	ldir
-
-	; Skip return + CR
-	inc hl
-	inc hl
-	jr loop
+done:
+	defc ENTRY=done+1	; Entry point address
+	jp 0
+_end:
