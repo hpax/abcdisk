@@ -175,7 +175,7 @@ int main(int argc, char *argv[])
                 } else if (!strcmp(optstr, "abs")) {
                     output = OUT_ABS;
                 } else if (!strcmp(optstr, "reloc")) {
-                    read_reloc_file(optstr);
+		    read_reloc_file(LONG_ARG());
                 } else if (!strcmp(optstr, "ihex") ||
                            !strcmp(optstr, "ith") ||
                            !strcmp(optstr, "intel") || !strcmp(optstr, "hex")) {
@@ -227,7 +227,7 @@ int main(int argc, char *argv[])
                         ihex = false;
                         break;
                     case 'r':
-                        read_reloc_file(optstr);
+                        read_reloc_file(SHORT_ARG());
                         break;
                     case 'e':
                         entrypt = intarg(SHORT_ARG());
