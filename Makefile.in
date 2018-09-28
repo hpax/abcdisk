@@ -20,10 +20,11 @@ RM_F		= rm -f
 O		= @OBJEXT@
 X		= @EXEEXT@
 
-PROGS = abcwrite$(X) abcread$(X) deinter$(X) abctext$(X) ithabs$(X) \
-	casdecode$(X)
-HDRS  = $(wildcard *.h)
+.SUFFIXES:
 
+PROGS = abcwrite$(X) abcread$(X) deinter$(X) abctext$(X) \
+	casdecode$(X) bin2abc$(X)
+HDRS  = $(wildcard *.h asmsrc/*.h)
 BINO  = $(patsubst %.asm,%.$(O),$(wildcard asmsrc/*.asm))
 
 all : $(PROGS)
@@ -34,7 +35,7 @@ asmsrc/%.(O): asmsrc/%.c asmsrc/%.h
 %.$(O): %.c $(HDRS)
 	$(CC) $(CFLAGS) -c -o $@ $<
 
-abcwrite$(X): abcwrite.$(O) util.$(O) formats.$(O) clib/dirent.$(O) $(BINO)
+abcwrite$(X): abcwrite.$(O) util.$(O) formats.$(O) clib/dirent.$(O)
 	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
 
 abcread$(X): abcread.$(O) util.$(O) formats.$(O)
@@ -46,11 +47,18 @@ abctext$(X): deinter.$(O)
 deinter$(X): deinter.$(O)
 	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
 
-ithabs$(X): ithabs.$(O)
-	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
-
 casdecode$(X): casdecode.$(O)
 	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
 
+BIN2ABCOBJ = bin2abc.$(O) ihex.$(O) abs.$(O) relocs.$(O) \
+	     bac80.$(O) bac800.$(O) $(BINO)
+
+bin2abc$(X): $(BIN2ABCOBJ) $(HDRS)
+	$(CC) $(LDFLAGS) -o $@ $(BIN2ABCOBJ) $(LIBS)
+
 clean:
-	rm -f $(PROGS) asmsrc/*.$(O) *.$(O) *~
+	rm -f $(PROGS) *.$(O) *.s *.i *~
+	$(MAKE) -C asmsrc clean
+
+spotless: clean
+	$(MAKE) -C asmsrc spotless

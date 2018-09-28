@@ -19,27 +19,37 @@ _start:
 	ld bc,END		; END entry point in BASIC (B = 0!)
 	push bc			; Save as return address
 	ld hl,(BOFA)		; BOFA = start of data
-	push hl			; Save for reloc routine
+	push hl			; Save for exit
+	push hl			; Save for relocation
 	ld e,l
 	ld d,h
 	ld c,(hl)		; First BASIC line = BASIC prefix
 	add hl,bc		; Skip prefix
 
 #include "copy80.inc"
+set_reloc_len:
+	defc NEG_RELOC_LEN=set_reloc_len+1
+	ld hl,0			; Negative (length of relocation data + 1)
+	add hl,de
+
+	;;
 	;; Move EOFA to the end of our data
 	;; This is probably unnecessary but easy to do
-	ld (EOFA),de
-	ld a,01h		; Put a terminating 01h byte at EOFA
-	ld (de),a
+	;; The C code will already have inserted a 01h byte to this address
+	;;
+	ld (EOFA),hl
+	inc hl			; HL -> relocations
+	pop de			; DE -> data (= BOFA)
 
+	;; Set a delta if needed.  This loader only supports an
+	;; 8-bit delta
+	ld a,e
 setdelta:
 	defc DELTA=setdelta+1
-	ld bc,0			; Delta for starting address (0 = start at DE)
-	ld a,c
-	add e
+	add a,0
 	ld c,a
-	ld a,b
-	adc d
+	ld a,d
+	adc a,0
 	ld b,a
 
 #include "relocate.inc"
@@ -48,7 +58,10 @@ setdelta:
 	; Note: top of stack is 00C9h -> END, so a RET from the
 	; target routine if the same as END.
 done:
-	defc DENTRY=done+1
-	ld bc,DENTRY		; Offset from final address ptr to entry point
+	defc ENTRY=done+1
+	ld bc,0
+	pop hl			; HL -> load address (= BOFA)
 	add hl,bc
 	jp (hl)
+
+#include "end80.inc"

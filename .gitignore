@@ -22,6 +22,7 @@ abcwrite
 deinter
 ithabs
 casdecode
+bin2abc
 /autoconf/aclocal.m4
 /autoconf/aux
 /config/config.h

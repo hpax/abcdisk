@@ -10,16 +10,15 @@ _start:				; HL points here
 	push hl
 	ld de,reloc_data
 	add hl,de
-	ex hl,(sp)		; On top of stack now: -> reloc_data
+	ex (sp),hl		; On top of stack now: -> reloc_data
 
 set_data_offset:
 	defc DATA_OFFSET=set_data_offset+1
 	ld de,0
 	add hl,de
-	ex hl,de
 	;; HL -> input data
-	ld de,(BOTM)
 
+	ld de,(BOTM)
 	push de
 
 set_data_len:
@@ -34,7 +33,7 @@ set_data_len:
 
 	push de			; Save data address
 
-#include "relocate.h"
+#include "relocate.inc"
 
 done:
 	defc ENTRY=done+1
@@ -46,3 +45,5 @@ done:
 	; Relocation data follows immediately afterwards
 reloc_data:
 _end:
+
+	defc RELOC_OFFSET=_end - reloc_data

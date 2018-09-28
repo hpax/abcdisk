@@ -70,12 +70,12 @@ static void output_block(uint8_t *buf, uint8_t *csum)
 		csum1 = 0x03;		/* Checksum includes ETX */
 		for (i = 0; i < 256; i++)
 			csum1 += buf[i];
-		
+
 		if (csum1 == csum2) {
 			if (!memcmp(buf, "\xff\xff\xff", 3)) {
 				if (f)
 					fclose(f);
-				
+
 				unmangle_filename(filename, buf+3);
 				f = fopen(filename, "wb");
 				if (!f) {
@@ -228,11 +228,11 @@ int main(int argc, char *argv[])
 	setlocale(LC_ALL, "");
 
 	f = fopen(argv[1], "rb");
-	
+
 	frequency = (argc > 2) ? strtoul(argv[2], NULL, 0) : 44100;
 	thresh = (argc > 3) ? atof(argv[3]) : 5300.0;
 	cutoff = (argc > 4) ? atof(argv[4]) : 0.0;
-	
+
 	k = exp(-cutoff/frequency);
 	xtime = frequency/700;	/* Samples per baud */
 

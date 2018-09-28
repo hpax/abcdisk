@@ -21,4 +21,5 @@ set_load_addr:
 done:
 	defc ENTRY=done+1	; Entry point address
 	jp 0
-_end:
+
+#include "end80.inc"

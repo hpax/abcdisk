@@ -33,18 +33,19 @@ _start:				; HL points here
 	; All done, jump to entry point.  A RET will return to BASIC
 	; which will execute an END statement.
 done:
-	defc REL2=done+1	; Relocation here
-	jp ENTRY		; Entry relative to start of program
+	defc ENTRY=done+1	; Relocation here
+	jp 0			; Entry relative to start of program
 
 	; Relocation data follows immediately afterwards
 reloc_data:
 	; Our internal relocations first
 	defb REL1 - _start
-	defb REL2 - REL1 - 2
+	defb ENTRY - REL1 - 2
 _end:
 	;; The relocation pointer is at _end - 2, so the first
 	;; relocation must be set to 2 + size of relocation data +
 	;; offset into program
+	defc RELOC_OFFSET=_end - reloc_data
 
 	;; Follows: compacted relocations, program,
 	;; trailer: 00 00 00 00 FF FB FF = no long variables
