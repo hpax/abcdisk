@@ -65,33 +65,36 @@ int pack_relocs(uint8_t ** out, int delta, bool adjust)
 {
     uint8_t *p, *rbuf;
     const uint16_t *rp;
-    unsigned int r, r0;
-    int last = -delta;
+    uint16_t r, r0;
+    unsigned int rd;
+    int last;
     int len;
 
-    sort_base = last;
+    sort_base = -delta;
     qsort(relocs, nrelocs, sizeof *relocs, sort_addrs);
 
     p = rbuf = (uint8_t *) relocs + 1;  /* +1 in case we need adjust */
 
     rp = relocs;
-    r0 = *rp - last;            /* Save first relocation */
+    r0 = *rp + delta;		/* Save the first relocation */
+
+    last = 0;
     while (nrelocs--) {
-        r = *rp++ - last;
-        if (r == 0) {
+	r = *rp++ + delta;
+	rd = r - last;
+        if (rd == 0) {
             continue;           /* Duplicated relocation */
-        } else if (r < 0x80) {
-            *p++ = r;
-        } else if (r < 0x7eff) {
-            *p++ = (r >> 8) + 0x81;
-            *p++ = r;
+        } else if (rd < 0x80) {
+            *p++ = rd;
+        } else if (rd < 0x7eff) {
+            *p++ = (rd >> 8) + 0x81;
+            *p++ = rd;
         } else {
             fprintf(stderr,
                     "%s: impossibly large relocation jump: 0x%x bytes\n",
                     program_name, r);
             return -1;
         }
-
         last = r;
     }
     *p++ = 0x80;                /* End markerxs */
@@ -99,7 +102,7 @@ int pack_relocs(uint8_t ** out, int delta, bool adjust)
 
     /* If len == 1 then all we have is the end marker, nothing to adjust */
     if (len > 1 && adjust) {
-        int r1 = r0 + len + adjust;
+        uint16_t r1 = r0 + len + adjust;
 
         if (r1 > 0x7f) {
             if (r0 <= 0x7f) {
