@@ -95,7 +95,7 @@ int pack_relocs(uint8_t ** out, int delta, bool adjust)
                     program_name, r);
             return -1;
         }
-        last = r;
+        last = r + 2;
     }
     *p++ = 0x80;                /* End markerxs */
     len = p - rbuf;
