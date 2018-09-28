@@ -118,8 +118,25 @@ static unsigned long intarg(const char *arg)
     usage();
 }
 
-static void help(void)
+static no_return help(void)
 {
+    printf("Usage: %s [options...] inputfiles...\n"
+	   "Options:\n"
+	   "  -1, --bac80       generate a .bac file for ABC80\n"
+	   "  -2, --bac800      generate a .bac file for ABC800\n"
+	   "  -a, --abs         generate an .abs file\n"
+	   "  -o, --output ...  send output to a file instead of stdout\n"
+	   "  -r, --reloc ...   read a relocation file (.reloc from z80asm)\n"
+	   "  -b, --binary      input files are binary\n"
+	   "  -i, --ihex        input files are in Intel hex format\n"
+	   "  -d, --driver      generate .bac files suitable for device drivers\n"
+	   "  -D, --app         generate .bac files suitable for applications\n"
+	   "  -s, --origin #    specify the load address for a binary file\n"
+	   "  -e, --entry #     specify the entry point of the program\n"
+	   "  -z, --bss #       pad the output with # bytes of zero\n"
+	   "  -h, --help        show this help text\n",
+	   program_name);
+    exit(0);
 }
 
 enum output {
@@ -195,7 +212,6 @@ int main(int argc, char *argv[])
 		    fprintf(stderr, "%s: unknown option --%s\n",
 			    program_name, optstr);
 		    usage();
-		    break;
 		}
 	    } else {
 		/* Short option */
@@ -236,6 +252,9 @@ int main(int argc, char *argv[])
 			break;
 		    case 'z':
 			bss += intarg(SHORT_ARG());
+			break;
+		    case 'h':
+			help();
 			break;
 		    default:
 			fprintf(stderr, "%s: unknown option -%c\n",
