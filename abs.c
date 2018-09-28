@@ -2,13 +2,13 @@
 #include "bin2abc.h"
 
 struct abs_data_hdr {
-  uint8_t type;		/* 0 for data */
-  uint8_t data_bytes;
-  uint8_t zero;		/* Reserved */
-  uint8_t addrh;
-  uint8_t addrhx;
-  uint8_t addrl;
-  uint8_t addrlx;
+    uint8_t type;               /* 0 for data */
+    uint8_t data_bytes;
+    uint8_t zero;               /* Reserved */
+    uint8_t addrh;
+    uint8_t addrhx;
+    uint8_t addrl;
+    uint8_t addrlx;
 };
 
 /*
@@ -18,96 +18,99 @@ struct abs_data_hdr {
 #define MINSPACE ((int)sizeof(struct abs_data_hdr)+3+1)
 
 static void
-write_buffer(FILE *out, const uint8_t *buf, int buf_len, int buf_address,
-	     int *spaceinrecord_ptr)
+write_buffer(FILE * out, const uint8_t * buf, int buf_len, int buf_address,
+             int *spaceinrecord_ptr)
 {
-  int spaceinrecord = *spaceinrecord_ptr;
-  struct abs_data_hdr hdr;
-  uint8_t csum;
-  int i;
+    int spaceinrecord = *spaceinrecord_ptr;
+    struct abs_data_hdr hdr;
+    uint8_t csum;
+    int i;
 
-  memset(&hdr, 0, sizeof hdr);
+    memset(&hdr, 0, sizeof hdr);
 
-  csum = 0;
-  for ( i = 0 ; i < buf_len ; i++ )
-    csum += buf[i];
+    csum = 0;
+    for (i = 0; i < buf_len; i++)
+        csum += buf[i];
 
-  hdr.data_bytes = buf_len;
-  hdr.addrh = buf_address >> 8;
-  hdr.addrhx = ~hdr.addrh;
-  hdr.addrl = buf_address;
-  hdr.addrlx = ~hdr.addrl;
+    hdr.data_bytes = buf_len;
+    hdr.addrh = buf_address >> 8;
+    hdr.addrhx = ~hdr.addrh;
+    hdr.addrl = buf_address;
+    hdr.addrlx = ~hdr.addrl;
 
-  fwrite(&hdr, 1, sizeof hdr, out);
-  fwrite(buf, 1, buf_len, out);
-  putc(csum, out);
+    fwrite(&hdr, 1, sizeof hdr, out);
+    fwrite(buf, 1, buf_len, out);
+    putc(csum, out);
 
-  spaceinrecord -= (buf_len + sizeof hdr + 1);
+    spaceinrecord -= (buf_len + sizeof hdr + 1);
 
-  if ( spaceinrecord < MINSPACE ) {
-    putc(0xff, out);  spaceinrecord--;
-    putc(0x00, out);  spaceinrecord--;
+    if (spaceinrecord < MINSPACE) {
+        putc(0xff, out);
+        spaceinrecord--;
+        putc(0x00, out);
+        spaceinrecord--;
 
-    while ( spaceinrecord-- )
-      putc(0, out);
+        while (spaceinrecord--)
+            putc(0, out);
 
-    spaceinrecord = 253;
-  }
+        spaceinrecord = 253;
+    }
 
-  *spaceinrecord_ptr = spaceinrecord;
+    *spaceinrecord_ptr = spaceinrecord;
 }
 
-int writeabs(FILE *out, const uint8_t *data, const bool *isset,
-	     int entrypoint)
+int writeabs(FILE * out, const uint8_t * data, const bool * isset,
+             int entrypoint)
 {
-  int spaceinrecord = 253;
-  int nextaddr      = 0;
-  int addr;
-  uint8_t buf[256];
-  int buf_address   = 0;
-  int buf_len       = 0;
+    int spaceinrecord = 253;
+    int nextaddr = 0;
+    int addr;
+    uint8_t buf[256];
+    int buf_address = 0;
+    int buf_len = 0;
 
-  for ( addr = 0 ; addr < MAX_ADDR ; addr++ ) {
-    if ( isset[addr] ) {
-      bool newheader = false;
+    for (addr = 0; addr < MAX_ADDR; addr++) {
+        if (isset[addr]) {
+            bool newheader = false;
 
-      if (buf_len) {
-	if (addr != nextaddr) {
-	  int padding = addr - nextaddr;
-	  if (padding <= (int)sizeof(struct abs_data_hdr) + 1 &&
-	      padding <= spaceinrecord - MINSPACE + 1) {
-	    /* Short stretch of nothing. Just convert it to zero. */
-	    memset(buf+buf_len, 0, padding);
-	    buf_len += padding;
-	  } else {
-	    newheader = true;
-	  }
-	}
+            if (buf_len) {
+                if (addr != nextaddr) {
+                    int padding = addr - nextaddr;
+                    if (padding <= (int)sizeof(struct abs_data_hdr) + 1 &&
+                        padding <= spaceinrecord - MINSPACE + 1) {
+                        /* Short stretch of nothing. Just convert it to zero. */
+                        memset(buf + buf_len, 0, padding);
+                        buf_len += padding;
+                    } else {
+                        newheader = true;
+                    }
+                }
 
-	if (spaceinrecord < buf_len - MINSPACE)
-	  newheader = true;	/* Can't fit at least one more byte */
+                if (spaceinrecord < buf_len - MINSPACE)
+                    newheader = true;   /* Can't fit at least one more byte */
 
-	if (newheader) {
-	  write_buffer(out, buf, buf_len, buf_address, &spaceinrecord);
-	  buf_len = 0;
-	  buf_address = addr;
-	}
-      }
+                if (newheader) {
+                    write_buffer(out, buf, buf_len, buf_address,
+                                 &spaceinrecord);
+                    buf_len = 0;
+                    buf_address = addr;
+                }
+            }
 
-      buf[buf_len++] = data[addr];
-      nextaddr = addr+1;
+            buf[buf_len++] = data[addr];
+            nextaddr = addr + 1;
+        }
     }
-  }
 
-  if ( buf_len )
-    write_buffer(out, buf, buf_len, buf_address, &spaceinrecord);
+    if (buf_len)
+        write_buffer(out, buf, buf_len, buf_address, &spaceinrecord);
 
-  /* Write entry point */
-  write_buffer(out, NULL, 0, entrypoint, &spaceinrecord);
+    /* Write entry point */
+    write_buffer(out, NULL, 0, entrypoint, &spaceinrecord);
 
-  /* Pad to end of record */
-  while ( spaceinrecord-- )
-    putc(0, out);
+    /* Pad to end of record */
+    while (spaceinrecord--)
+        putc(0, out);
 
-  return 0;
+    return 0;
 }

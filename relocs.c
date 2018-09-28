@@ -19,15 +19,15 @@ void read_reloc_file(const char *filename)
 
     have_relocs = true;
 
-    n = read_file(relocs + nrelocs, 2*(MAX_ADDR - nrelocs), filename);
+    n = read_file(relocs + nrelocs, 2 * (MAX_ADDR - nrelocs), filename);
     n >>= 1;
 
 #ifdef WORDS_LITTLEENDIAN
     nrelocs += n;
 #else
     while (n--) {
-	relocs[nrelocs] = letohs(relocs[nrelocs]);
-	nrelocs++;
+        relocs[nrelocs] = letohs(relocs[nrelocs]);
+        nrelocs++;
     }
 #endif
 }
@@ -61,7 +61,7 @@ static int sort_addrs(const void *p1, const void *p2)
     return a1 - a2;
 }
 
-int pack_relocs(uint8_t **out, int delta, bool adjust)
+int pack_relocs(uint8_t ** out, int delta, bool adjust)
 {
     uint8_t *p, *rbuf;
     const uint16_t *rp;
@@ -72,47 +72,47 @@ int pack_relocs(uint8_t **out, int delta, bool adjust)
     sort_base = last;
     qsort(relocs, nrelocs, sizeof *relocs, sort_addrs);
 
-    p = rbuf = (uint8_t *)relocs + 1; /* +1 in case we need adjust */
+    p = rbuf = (uint8_t *) relocs + 1;  /* +1 in case we need adjust */
 
     rp = relocs;
-    r0 = *rp - last;		/* Save first relocation */
+    r0 = *rp - last;            /* Save first relocation */
     while (nrelocs--) {
-	r = *rp++ - last;
-	if (r == 0) {
-	    continue;		/* Duplicated relocation */
-	} else if (r < 0x80) {
-	    *p++ = r;
-	} else if (r < 0x7eff) {
-	    *p++ = (r >> 8) + 0x81;
-	    *p++ = r;
-	} else {
-	    fprintf(stderr,
-		    "%s: impossibly large relocation jump: 0x%x bytes\n",
-		    program_name, r);
-	    return -1;
-	}
+        r = *rp++ - last;
+        if (r == 0) {
+            continue;           /* Duplicated relocation */
+        } else if (r < 0x80) {
+            *p++ = r;
+        } else if (r < 0x7eff) {
+            *p++ = (r >> 8) + 0x81;
+            *p++ = r;
+        } else {
+            fprintf(stderr,
+                    "%s: impossibly large relocation jump: 0x%x bytes\n",
+                    program_name, r);
+            return -1;
+        }
 
-	last = r;
+        last = r;
     }
-    *p++ = 0x80;		/* End markerxs */
+    *p++ = 0x80;                /* End markerxs */
     len = p - rbuf;
 
     /* If len == 1 then all we have is the end marker, nothing to adjust */
     if (len > 1 && adjust) {
-	int r1 = r0 + len + adjust;
+        int r1 = r0 + len + adjust;
 
-	if (r1 > 0x7f) {
-	    if (r0 <= 0x7f) {
-		rbuf--;	   /* We saved a byte for this just in case */
-		r1++;	   /* Add one more byte to the reloc length */
-		len++;
-	    }
+        if (r1 > 0x7f) {
+            if (r0 <= 0x7f) {
+                rbuf--;         /* We saved a byte for this just in case */
+                r1++;           /* Add one more byte to the reloc length */
+                len++;
+            }
 
-	    rbuf[0] = (r1 >> 8) + 0x81;
-	    rbuf[1] = r1;
-	} else {
-	    rbuf[0] = r1;
-	}
+            rbuf[0] = (r1 >> 8) + 0x81;
+            rbuf[1] = r1;
+        } else {
+            rbuf[0] = r1;
+        }
     }
 
     *out = rbuf;
