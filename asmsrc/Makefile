@@ -37,7 +37,7 @@ $(COMMONH): $(OUTH)
 	$(PERL) mkcsrc.pl $* $*.bin $*.map $*.c $*.h $(COMMONH)
 
 clean:
-	rm -f *.s *.o *.lis *.lst *.def *.sym
+	rm -f *.s *.o *.lis *.lst *.def *.sym *.err
 
 spotless: clean
 	rm -f *.c *.h *.bin *.map *.bak *~
