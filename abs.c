@@ -95,7 +95,9 @@ int writeabs(FILE * out, const uint8_t * data, const bool * isset,
                     buf_len = 0;
                     buf_address = addr;
                 }
-            }
+            } else {
+		buf_address = addr;
+	    }
 
             buf[buf_len++] = data[addr];
             nextaddr = addr + 1;
