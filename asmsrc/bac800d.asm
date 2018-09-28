@@ -45,5 +45,3 @@ done:
 	; Relocation data follows immediately afterwards
 reloc_data:
 _end:
-
-	defc RELOC_OFFSET=_end - reloc_data

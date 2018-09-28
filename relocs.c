@@ -102,7 +102,7 @@ int pack_relocs(uint8_t ** out, int delta, bool adjust)
 
     /* If len == 1 then all we have is the end marker, nothing to adjust */
     if (len > 1 && adjust) {
-        uint16_t r1 = r0 + len + adjust;
+	uint16_t r1 = r0 + len;
 
         if (r1 > 0x7f) {
             if (r0 <= 0x7f) {

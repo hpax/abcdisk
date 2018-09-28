@@ -24,7 +24,7 @@ int writebac800(FILE * out, const uint8_t * data, int len, int origin,
     if (driver) {
         loader = bac800d_bin;
         loaderlen = sizeof bac800d_bin;
-        relocoffset = bac800d_SYM_RELOC_OFFSET;
+        relocoffset = 0;
         set16(loader + bac800d_SYM_ENTRY, entrypoint);
     } else {
         loader = bac800_bin;
@@ -33,7 +33,7 @@ int writebac800(FILE * out, const uint8_t * data, int len, int origin,
         set16(loader + bac800_SYM_ENTRY, entrypoint);
     }
 
-    reloclen = pack_relocs(&relocdata, relocoffset, true);
+    reloclen = pack_relocs(&relocdata, relocoffset, !driver);
     if (reloclen < 0)
         return -1;
 
@@ -44,6 +44,9 @@ int writebac800(FILE * out, const uint8_t * data, int len, int origin,
         set16(loader + bac800d_SYM_DATA_OFFSET,
               loaderlen + reloclen - bac800d_SYM__start);
         set16(loader + bac800d_SYM_COMSZ, len);
+    } else {
+	set16(loader + bac800_SYM_NEGDATAPTR,
+	      -(loaderlen + reloclen - bac800_SYM__start));
     }
 
     /* The loader already includes the header and BASIC prefix */
