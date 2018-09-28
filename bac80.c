@@ -179,7 +179,7 @@ int writebac80(FILE * out, const uint8_t * data, int len, int origin,
             push_reloc(RESTART_CALL_OFFSET - pfxlen);
         }
         loader[bac80r_SYM_DELTA] = pfxlen;
-        set16(loader + bac80r_SYM_ENTRY, entrypoint);
+        set16(loader + bac80r_SYM_ENTRY, entrypoint + pfxlen);
 
         reloclen = pack_relocs(&relocdata, pfxlen, false);
         if (reloclen < 0)
