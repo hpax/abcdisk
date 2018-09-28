@@ -25,12 +25,12 @@ int writebac800(FILE * out, const uint8_t * data, int len, int origin,
     if (driver) {
         loader = bac800d_bin;
         loaderlen = sizeof bac800d_bin;
-        relocoffset = 0;
+        relocoffset = bac800d_SYM__end - bac800d_SYM_reloc_data;
         set16(loader + bac800d_SYM_ENTRY, entrypoint);
     } else {
         loader = bac800_bin;
         loaderlen = sizeof bac800_bin;
-        relocoffset = bac800_SYM_RELOC_OFFSET;
+        relocoffset = bac800_SYM__end - bac800_SYM_reloc_data;
         set16(loader + bac800_SYM_ENTRY, entrypoint);
     }
 

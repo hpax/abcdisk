@@ -10,6 +10,9 @@
 	;; thing with the relocations having already been run before.
 
 _start:				; HL points here
+	push ix			; Save these registers for BASIC
+	push iy
+
 	defc NEGDATAPTR=_start+1 ; _start - <start of data>
 	;; Subtract the length of the (added) relocations from this value
 	;; so that 0 offset = start of program
@@ -34,7 +37,13 @@ _start:				; HL points here
 	; which will execute an END statement.
 done:
 	defc ENTRY=done+1	; Relocation here
-	jp 0			; Entry relative to start of program
+	call 0			; Entry relative to start of program
+	;; On stack now: retstub, iy, ix, return to BASIC
+
+retstub:
+	pop iy
+	pop ix
+	ret
 
 	; Relocation data follows immediately afterwards
 reloc_data:
@@ -42,9 +51,6 @@ reloc_data:
 	defb NEGDATAPTR - _start
 	defb ENTRY - NEGDATAPTR - 2
 _end:
-	;; The relocation pointer is at ENTRY+2, so adjust the
-	;; initial data relocation accordingly.
-	defc RELOC_OFFSET=_end - ENTRY - 2
 
 	;; Follows: compacted relocations, program,
 	;; trailer: 00 00 00 00 FF FB FF = no long variables
