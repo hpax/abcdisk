@@ -145,6 +145,10 @@ static uint8_t restart_prefix[] = {
 
 #define RESTART_CALL_OFFSET 5
 
+static const uint8_t stop_stmt[] = {
+    0x86, 0x89			/* BASIC bytecode for STOP */
+};
+
 /*
  * Main routine
  */
@@ -206,6 +210,9 @@ int writebac80(FILE * out, const uint8_t * data, int len, int origin,
         stringstmt(&blk, (const uint8_t *)"\1", 1);     /* EOFA marker */
         stringstmt(&blk, relocdata, reloclen);
     }
+
+    /* Emit STOP statement to indicate end of data blocks */
+    bacstmt(&blk, stop_stmt, sizeof stop_stmt);
 
     /* Emit loader */
     bacstmt(&blk, loader, loader_len);
