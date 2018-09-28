@@ -53,9 +53,6 @@ static void closestring(struct basic_block *blk)
  */
 static void stringstmt(struct basic_block *blk, const uint8_t * data, int len)
 {
-    if (!len)
-        return;
-
     while (len) {
         int copylen;
         uint8_t *p = blk->data + blk->bytes;
@@ -75,7 +72,7 @@ static void stringstmt(struct basic_block *blk, const uint8_t * data, int len)
             blk->bytes += 6;
         }
 
-        copylen = blk->bytes - (253 - 1 - 2);
+        copylen = (253 - 1 - 2) - blk->bytes;
         if (copylen > len)
             copylen = len;
 
@@ -104,7 +101,7 @@ static void bacstmt(struct basic_block *blk, const uint8_t * data, int len)
     uint8_t *p;
 
     if (blk->stringdata)
-        stringstmt(blk, NULL, 0);       /* Close any open string data */
+	closestring(blk);	/* Close any open string data */
 
     if (len > 253 - 1 - 4 - blk->bytes)
         writeblock(blk, false);
@@ -114,6 +111,8 @@ static void bacstmt(struct basic_block *blk, const uint8_t * data, int len)
     p = set16(p, ++blk->lineno);        /* Line number */
     p = mempcpy(p, data, len);  /* Actual binary data */
     *p++ = 0x0d;                /* Terminating CR */
+
+    blk->bytes = p - blk->data;
 }
 
 /*
@@ -218,6 +217,7 @@ int writebac80(FILE * out, const uint8_t * data, int len, int origin,
     bacstmt(&blk, loader, loader_len);
 
     /* Write the final block */
+    closestring(&blk);
     writeblock(&blk, true);
 
     return 0;
