@@ -4,7 +4,7 @@
 ; RET returns to BASIC, which by default ENDs, see setup800.inc.
 ;
 
-#include "setup800.inc"
+	include "setup800.inc"
 
 _start:				; HL points here
 	push hl
@@ -33,7 +33,7 @@ set_data_len:
 
 	push de			; Save data address
 
-#include "relocate.inc"
+	include "relocate.inc"
 
 done:
 	defc ENTRY=done+1

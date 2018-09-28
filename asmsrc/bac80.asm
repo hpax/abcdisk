@@ -2,7 +2,7 @@
 ;; ABC80 .bac loader loading ad a fixed address
 ;;
 
-#include "setup80.inc"
+	include "setup80.inc"
 
 _start:
 	ld bc,END		; END address in BASIC
@@ -16,10 +16,10 @@ set_load_addr:
 	defc LOAD=set_load_addr+1
 	ld de,0			; Load address
 
-#include "copy80.inc"
+	include "copy80.inc"
 
 done:
 	defc ENTRY=done+1	; Entry point address
 	jp 0
 
-#include "end80.inc"
+	include "end80.inc"

@@ -2,7 +2,7 @@
 ; .bac application loader for ABC800
 ;
 
-#include "setup800.inc"
+	include "setup800.inc"
 
 	;; Relocator setup code. In order to support saving and
 	;; re-loading programs, this must handle being restarted at
@@ -28,7 +28,7 @@ _start:				; HL points here
 	add hl,de
 	pop de
 
-#include "relocate.inc"
+	include "relocate.inc"
 
 	; All done, jump to entry point.  A RET will return to BASIC
 	; which will execute an END statement.

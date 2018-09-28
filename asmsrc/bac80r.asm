@@ -13,7 +13,7 @@
 ;; .defb 0xce, 0x3a, 0xba, 0x0d, 0x01
 ;;
 
-	#include "setup80.inc"
+	include "setup80.inc"
 
 _start:
 	ld bc,END		; END entry point in BASIC (B = 0!)
@@ -26,7 +26,8 @@ _start:
 	ld c,(hl)		; First BASIC line = BASIC prefix
 	add hl,bc		; Skip prefix
 
-#include "copy80.inc"
+	include "copy80.inc"
+
 set_reloc_len:
 	defc NEG_RELOC_LEN=set_reloc_len+1
 	ld hl,0			; Negative (length of relocation data + 1)
@@ -52,7 +53,7 @@ setdelta:
 	adc a,0
 	ld b,a
 
-#include "relocate.inc"
+	include "relocate.inc"
 
 	; All done, jump to entry point
 	; Note: top of stack is 00C9h -> END, so a RET from the
@@ -64,4 +65,4 @@ done:
 	add hl,bc
 	jp (hl)
 
-#include "end80.inc"
+	include "end80.inc"

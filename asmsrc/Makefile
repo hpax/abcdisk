@@ -9,7 +9,7 @@ PERL	= perl
 .SUFFIXES:
 .SUFFIXES: .c .h .o .i .s .asm .bin .lis .lst .def .map .sym
 
-CPPFLAGS = -E -x assembler-with-cpp -P
+CPPFLAGS = -E -x assembler-with-cpp
 CC       = gcc
 
 INFILES := $(wildcard *.asm)
@@ -21,13 +21,9 @@ OUTFILES := $(OUTC) $(OUTH)
 
 all:	$(OUTFILES)
 
-.PRECIOUS: %.s
-%.s: %.asm $(INCS)
-	$(CC) $(CPPFLAGS) -o $@ $<
-
 .PRECIOUS: %.bin %.map
-%.bin %.map: %.s
-	$(Z80ASM) -b -g -l -m -s $<
+%.bin %.map: %.asm $(INCS)
+	$(Z80ASM) -b -l -m -s $<
 
 %.c %.h: %.bin %.map mkcsrc.pl
 	$(PERL) mkcsrc.pl $* $*.bin $*.map $*.c $*.h
