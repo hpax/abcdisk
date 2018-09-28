@@ -185,7 +185,7 @@ int writebac80(FILE * out, const uint8_t * data, int len, int origin,
         if (reloclen < 0)
             return -1;
 
-        set16(loader + bac80r_SYM_NEG_RELOC_LEN, -(reloclen + 1));
+        set16(loader + bac80r_SYM_NEG_RELOC_LEN, -(reloclen+1));
     } else {
         /* This is to be loaded at a fixed address */
         loader = bac80_bin;
@@ -201,7 +201,10 @@ int writebac80(FILE * out, const uint8_t * data, int len, int origin,
     /* Emit the RUN call prefix */
     bacstmt(&blk, run_prefix, sizeof run_prefix);
 
-    /* Emit all the data */
+    /* Emit the restart prefix, if applicable */
+    stringstmt(&blk, restart_prefix, pfxlen);
+
+    /* Emit the actual binary data */
     stringstmt(&blk, data, len);
 
     /* Emit relocation information */
