@@ -121,3 +121,22 @@ int pack_relocs(uint8_t ** out, int delta, bool adjust)
     *out = rbuf;
     return len;
 }
+
+/*
+ * Apply relocations; this is the only option when dealing with
+ * absolute file formats like .abs.
+ */
+void apply_relocs(uint8_t *data, uint16_t origin)
+{
+    const uint16_t *rp;
+    int i;
+
+    data += origin;
+
+    rp = relocs;
+    for (i = 0; i < nrelocs; i++) {
+	uint16_t r = *rp++;
+
+	set16(data+r, get16(data+r) + origin);
+    }
+}

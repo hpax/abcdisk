@@ -41,9 +41,10 @@ extern bool have_relocs;
 void read_reloc_file(const char *filename);
 void push_reloc(uint16_t reloc);
 int pack_relocs(uint8_t ** ptr, int delta, bool adjust);
+void apply_relocs(uint8_t *data, uint16_t origin);
 
-int writeabs(FILE * out, const uint8_t * data, const bool * isset,
-             int entrypoint);
+int writeabs(FILE * out, uint8_t * data, const bool * isset,
+             int origin, int entrypoint);
 int writebac80(FILE * out, const uint8_t * data, int len, int origin,
                int entrypoint, bool driver);
 int writebac800(FILE * out, const uint8_t * data, int len, int origin,

@@ -59,8 +59,8 @@ write_buffer(FILE * out, const uint8_t * buf, int buf_len, int buf_address,
     *spaceinrecord_ptr = spaceinrecord;
 }
 
-int writeabs(FILE * out, const uint8_t * data, const bool * isset,
-             int entrypoint)
+int writeabs(FILE * out, uint8_t * data, const bool * isset,
+             int origin, int entrypoint)
 {
     int spaceinrecord = 253;
     int nextaddr = 0;
@@ -68,6 +68,9 @@ int writeabs(FILE * out, const uint8_t * data, const bool * isset,
     uint8_t buf[256];
     int buf_address = 0;
     int buf_len = 0;
+
+    if (have_relocs)
+	apply_relocs(data, origin);
 
     for (addr = 0; addr < MAX_ADDR; addr++) {
         if (isset[addr]) {

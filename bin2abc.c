@@ -322,7 +322,7 @@ int main(int argc, char *argv[])
         break;
 
     case OUT_ABS:
-        err = writeabs(out, data, isset, entrypt);
+	err = writeabs(out, data, isset, firstaddr, entrypt);
         break;
     }
 
