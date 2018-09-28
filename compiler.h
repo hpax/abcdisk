@@ -74,6 +74,26 @@ typedef enum bool { false, true } bool;
 #endif
 
 /*
+ * Endianness, if we can get this from the compiler.  It's better
+ * than relying on autoconf, if we can, because of "fat binaries".
+ */
+#ifdef __BYTE_ORDER__
+# undef WORDS_LITTLEENDIAN
+# undef WORDS_BIGENDIAN
+# if __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+#  define WORDS_LITTLEENDIAN 1
+# elif __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+#  define WORDS_BIGENDIAN 1
+# endif
+#elif defined(__i386__) || defined(__386__) || \
+  defined(__x86_64__) || defined(__amd64__)
+/* It's an x86, so we know it's littleendian */
+# undef WORDS_LITTLEENDIAN
+# undef WORDS_BIGENDIAN
+# define WORDS_LITTLEENDIAN 1
+#endif
+
+/*
  * mempcpy() replacement
  */
 #ifndef HAVE_MEMPCPY

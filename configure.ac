@@ -32,6 +32,15 @@ AC_C_INLINE
 AC_C_RESTRICT
 AC_TYPE_SIZE_T
 
+dnl Check for endianness
+AC_C_BIGENDIAN(AC_DEFINE(WORDS_BIGENDIAN),AC_DEFINE(WORDS_LITTLEENDIAN),,)
+AH_TEMPLATE(WORDS_BIGENDIAN,
+[Define to 1 if your processor stores words with the most significant
+byte first (like Motorola and SPARC, unlike Intel and VAX).])
+AH_TEMPLATE(WORDS_LITTLEENDIAN,
+[Define to 1 if your processor stores words with the least significant
+byte first (like Intel and VAX, unlike Motorola and SPARC).])
+
 dnl Checks for standard header files.
 AC_HEADER_STDC
 AC_HEADER_STDBOOL
