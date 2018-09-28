@@ -329,8 +329,9 @@ int main(int argc, char *argv[])
     err |= close_file(out);
 
     if (err && !is_stdio(outputfile)) {
-        fprintf(stderr, "%s: %s: %s\n", program_name, outputfile,
-                strerror(errno));
+	if (errno)
+	    fprintf(stderr, "%s: %s: %s\n", program_name, outputfile,
+		    strerror(errno));
         remove(outputfile);
     }
 
