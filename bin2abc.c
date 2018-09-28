@@ -288,7 +288,7 @@ int main(int argc, char *argv[])
 
     if (firstaddr < 0 && !bss) {
         fprintf(stderr, "%s: no input data!\n", program_name);
-        exit(1);
+	usage();
     }
 
     /* Add a zero-filled section after the last data */
