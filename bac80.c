@@ -132,17 +132,23 @@ static uint8_t run_prefix[] = {
 #define RUN_CALL_OFFSET 15
 
 /*
- * This is the BASIC statement 1 PRINT CALL(xxxxx%)
+ * This is the BASIC statement 1 POKE xxxx%,CALL(yyyy%)
+ * followed by an end of program marker (1 byte) and a scratch byte.
+ *
  * This includes the BASIC statement encapsulation, since this is
  * part of the payload.
  */
 static uint8_t restart_prefix[] = {
-    0x0b, 0x01, 0x00, 0x84, 0xc7,
-    0, 0,                       /* CALL address goes here */
-    0xce, 0x3a, 0xba, 0x0d, 0x01
+    0x11, 0x01, 0x00, 0x86, 0x81, 0xc7,
+    0xff, 0xff,			/* Point to scratch byte */
+    0xba, 0x2c, 0xc7,
+    0, 0,			/* CALL address goes here */
+    0xce, 0x3a, 0xba, 0x0d,
+    0x01,			/* End of BASIC program */
+    0x00			/* Scratch byte */
 };
-
-#define RESTART_CALL_OFFSET 5
+#define RESTART_REL1_OFFSET 6
+#define RESTART_CALL_OFFSET 11
 
 static const uint8_t stop_stmt[] = {
     0x86, 0x89			/* BASIC bytecode for STOP */
@@ -176,6 +182,7 @@ int writebac80(FILE * out, const uint8_t * data, int len, int origin,
             /* Application, add a restart prefix to payload */
             pfxlen = sizeof restart_prefix;
             set16(restart_prefix + RESTART_CALL_OFFSET, entrypoint);
+	    push_reloc(RESTART_REL1_OFFSET - pfxlen);
             push_reloc(RESTART_CALL_OFFSET - pfxlen);
         }
         loader[bac80r_SYM_DELTA] = pfxlen;
