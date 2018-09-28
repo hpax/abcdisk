@@ -1,5 +1,6 @@
 #include "bin2abc.h"
-#include "asmsrc/asmsrc.h"
+#include "asmsrc/bac80.h"
+#include "asmsrc/bac80r.h"
 
 struct basic_block {
     FILE *out;

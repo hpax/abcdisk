@@ -16,14 +16,10 @@ INFILES := $(wildcard *.asm)
 INCS    := $(wildcard *.inc)
 OUTC    := $(patsubst %.asm,%.c,$(INFILES))
 OUTH    := $(patsubst %.asm,%.h,$(INFILES))
-COMMONH := asmsrc.h
 
-OUTFILES := $(OUTC) $(OUTH) $(COMMONH)
+OUTFILES := $(OUTC) $(OUTH)
 
 all:	$(OUTFILES)
-
-$(COMMONH): $(OUTH)
-	: $(COMMONH) generated as side effect
 
 .PRECIOUS: %.s
 %.s: %.asm $(INCS)
@@ -34,7 +30,7 @@ $(COMMONH): $(OUTH)
 	$(Z80ASM) -b -g -l -m -s $<
 
 %.c %.h: %.bin %.map mkcsrc.pl
-	$(PERL) mkcsrc.pl $* $*.bin $*.map $*.c $*.h $(COMMONH)
+	$(PERL) mkcsrc.pl $* $*.bin $*.map $*.c $*.h
 
 clean:
 	rm -f *.s *.o *.lis *.lst *.def *.sym *.err

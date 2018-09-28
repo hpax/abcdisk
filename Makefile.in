@@ -56,6 +56,10 @@ BIN2ABCOBJ = bin2abc.$(O) ihex.$(O) abs.$(O) relocs.$(O) \
 bin2abc$(X): $(BIN2ABCOBJ) $(HDRS)
 	$(CC) $(LDFLAGS) -o $@ $(BIN2ABCOBJ) $(LIBS)
 
+.PHONY: asmsrc
+asmsrc:
+	$(MAKE) -C asmsrc
+
 clean:
 	rm -f $(PROGS) *.$(O) *.s *.i *~
 	$(MAKE) -C asmsrc clean

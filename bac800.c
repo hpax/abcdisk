@@ -1,5 +1,6 @@
 #include "bin2abc.h"
-#include "asmsrc/asmsrc.h"
+#include "asmsrc/bac800.h"
+#include "asmsrc/bac800d.h"
 
 /* This trailer simply means "this program has no long variable names */
 static const uint8_t trailer[] = {
