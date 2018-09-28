@@ -129,7 +129,6 @@ static uint8_t run_prefix[] = {
     0, 0,                       /* Loader length + 2 */
     0xf8, 0xce, 0x3a, 0xba
 };
-
 #define RUN_CALL_OFFSET 15
 
 /*
