@@ -18,7 +18,7 @@ int main(int argc, char *argv[])
     char *buf;
     int i, j;
 
-    if (argc < 2) {
+    if (argc < 2 || !strcmp(argv[1], "-h") || !strcmp(argv[1], "--help")) {
         fprintf(stderr, "Usage: %s file [ileave [ilsize [sector]]]\n", argv[0]);
         exit(1);
     }

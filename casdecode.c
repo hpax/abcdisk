@@ -226,12 +226,22 @@ int main(int argc, char *argv[])
 
     setlocale(LC_ALL, "");
 
+    if (argc < 2 || !strcmp(argv[1], "-h") || !strcmp(argv[1], "--help")) {
+	fprintf(stderr, "Usage: %s input.wav [samplerate [threshold_hz [cutoff]]]\n", argv[0]);
+	exit(1);
+    }
+
     f = fopen(argv[1], "rb");
+    if (!f) {
+	perror(argv[1]);
+	exit(1);
+    }
 
     frequency = (argc > 2) ? strtoul(argv[2], NULL, 0) : 44100;
     thresh = (argc > 3) ? atof(argv[3]) : 5300.0;
     cutoff = (argc > 4) ? atof(argv[4]) : 0.0;
 
+    /* XXX: For ABC800 tapes, need to switch to 2400 baud after header */
     k = exp(-cutoff / frequency);
     xtime = frequency / 700;    /* Samples per baud */
 
