@@ -6,7 +6,7 @@
  * sox muzak.wav --endian little -c 1 -s muzak.raw
  */
 
-#include "util.h"
+#include "abcdisk.h"
 #include <math.h>
 
 static unsigned int xtime;

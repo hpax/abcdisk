@@ -3,7 +3,7 @@
  *
  * Program to extract the contents from an ABC/UFD-DOS filesystem
  */
-#include "util.h"
+#include "abcdisk.h"
 
 /* Copy files as given by tree on stdin */
 static int

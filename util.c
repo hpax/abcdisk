@@ -1,4 +1,4 @@
-#include "util.h"
+#include "abcdisk.h"
 
 const char *program;
 

@@ -1,7 +1,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
-#include "util.h"
+#include "abcdisk.h"
 
 #define F(c,h,s) (c),(h),(s),((c)*(h)*(s))
 

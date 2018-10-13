@@ -1,5 +1,5 @@
-#ifndef UTIL_H
-#define UTIL_H
+#ifndef ABCDISK_H
+#define ABCDISK_H
 
 #include "compiler.h"
 #include "patchlevel.h"
@@ -70,4 +70,4 @@ void unmangle_filename(char *out, const unsigned char *in);
  */
 int mangle_name(unsigned char *dst, const char *src);
 
-#endif /* UTIL_H */
+#endif /* ABCDISK_H */

@@ -7,7 +7,7 @@
  * Returns 0 for OK, -1 for failure (filename cannot be converted)
  */
 
-#include "util.h"
+#include "abcdisk.h"
 
 int mangle_name(unsigned char *dst, const char *src)
 {

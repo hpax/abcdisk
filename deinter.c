@@ -4,7 +4,7 @@
  * Undo software interleaving
  */
 
-#include "util.h"
+#include "abcdisk.h"
 
 int main(int argc, char *argv[])
 {

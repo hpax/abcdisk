@@ -5,7 +5,7 @@
  * in host encoding.
  */
 
-#include "util.h"
+#include "abcdisk.h"
 
 void unmangle_filename(char *out, const unsigned char *in)
 {

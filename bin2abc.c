@@ -5,7 +5,7 @@
  * .bac or .abs file.
  */
 
-#include "util.h"
+#include "abcdisk.h"
 #include "bin2abc.h"
 
 /* Aren't modern computers nice? */

@@ -3,7 +3,7 @@
  *
  * Program to build a populated ABC-DOS hard disk image
  */
-#include "util.h"
+#include "abcdisk.h"
 
 /*
  * Find a free cluster in the bitmap; return the cluster number
