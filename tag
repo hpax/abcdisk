@@ -1,6 +1,6 @@
 #!/bin/bash
 
-project='abc80sim'
+project='abcdisk'
 
 if [ -z "$1" ]; then
     echo "Usage: $0 version" 1>&2
