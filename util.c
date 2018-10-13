@@ -56,9 +56,10 @@ struct disk *allocate_disk(const struct diskfmt *fmt)
     /* This is claimed in a message found on ABC-klubben MSG */
     disk->bitmap[0xff] = fmt->cluster_shift;
 
-    /* Mark the first 16/32 sectors used */
-    starter = (fmt->syssec + 2 + fmt->dirsecs + secperclust - 1)
-        >> fmt->cluster_shift;
+    /* Mark all the system sectors used */
+    starter = ((fmt->dirsec[0] > fmt->dirsec[1])
+	       ? fmt->dirsec[0] : fmt->dirsec[1]) + fmt->dirsecs;
+    starter = (starter + secperclust - 1) >> fmt->cluster_shift;
     for (i = 0; i < starter; i++)
         mark_used(disk, i);
 
