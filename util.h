@@ -4,6 +4,16 @@
 #include "compiler.h"
 #include "patchlevel.h"
 
+/*
+ * Windows has a different signature for mkdir(), but fortunately also
+ * has an alias _mkdir() to look for...
+ */
+#ifdef HAVE__MKDIR
+# define make_dir(x) _mkdir(x)
+#else
+# define make_dir(x) mkdir((x), 0777)
+#endif
+
 struct diskfmt {
     const char *name;
     unsigned char c, h, s;
@@ -47,5 +57,17 @@ static inline int is_used(struct disk *disk, unsigned int cluster)
 {
     return !!(disk->bitmap[cluster >> 3] & (0x80 >> (cluster & 7)));
 }
+
+/*
+ * Convert a filename in ABC format to a lower-case filename
+ * in host encoding
+ */
+void unmangle_filename(char *out, const unsigned char *in);
+
+/*
+ * Convert a filename in host encoding to a filename in ABC format
+ * Returns 0 for OK, -1 for failure (filename cannot be converted.)
+ */
+int mangle_name(unsigned char *dst, const char *src);
 
 #endif /* UTIL_H */

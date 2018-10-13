@@ -35,10 +35,10 @@ asmsrc/%.(O): asmsrc/%.c asmsrc/%.h
 %.$(O): %.c $(HDRS)
 	$(CC) $(CFLAGS) -c -o $@ $<
 
-abcwrite$(X): abcwrite.$(O) util.$(O) formats.$(O) clib/dirent.$(O)
+abcwrite$(X): abcwrite.$(O) mangle.$(O) util.$(O) formats.$(O) clib/dirent.$(O)
 	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
 
-abcread$(X): abcread.$(O) util.$(O) formats.$(O)
+abcread$(X): abcread.$(O) unmangle.$(O) util.$(O) formats.$(O)
 	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
 
 abctext$(X): deinter.$(O)
@@ -47,7 +47,7 @@ abctext$(X): deinter.$(O)
 deinter$(X): deinter.$(O)
 	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
 
-casdecode$(X): casdecode.$(O)
+casdecode$(X): casdecode.$(O) unmangle.$(O)
 	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
 
 BIN2ABCOBJ = bin2abc.$(O) ihex.$(O) abs.$(O) relocs.$(O) \

@@ -47,54 +47,6 @@ static int get_cluster(struct disk *disk, unsigned int cluster_hint)
 }
 
 /*
- * Returns 0 for OK, -1 for failure
- */
-static int mangle_name(char *dst, const char *src)
-{
-    static const wchar_t srcset[] =
-        L"0123456789_."
-        L"ÉABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÅÜÆØ"
-        L"éabcdefghijklmnopqrstuvwxyzäöåüæø";
-    static const char dstset[] =
-        "0123456789_."
-        "@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^[\\"
-        "@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^[\\";
-    char *d = dst;
-    const char *s, *p;
-    wchar_t sc;
-    const wchar_t *scp;
-    char dc;
-    int n;
-
-    if ((p = strrchr(src, '/')))
-        s = p + 1;
-    else
-        s = src;
-
-    memset(dst, ' ', 11);
-    dst[11] = '\0';
-
-    mbtowc(NULL, NULL, 0);      /* Reset the shift state */
-
-    while (d < dst + 11 && (n = mbtowc(&sc, s, (size_t) ~ 0)) > 0) {
-        s += n;
-
-        if ((scp = wcschr(srcset, sc))) {
-            dc = dstset[scp - srcset];
-        } else {
-            dc = '_';
-        }
-
-        if (dc == '.')
-            d = dst + 8;
-        else
-            *d++ = dc;
-    }
-
-    return 0;
-}
-
-/*
  * Get the contents of a file, and guess whether or not it's a text file
  */
 
@@ -168,7 +120,8 @@ static unsigned char *read_file(const char *filename, int *sizep)
  * Create a file object and return a pointer to the header block.
  */
 static unsigned char *create_file(struct directory *dir,
-                                  const char *mangled_name, unsigned char *data,
+                                  const unsigned char *mangled_name,
+				  unsigned char *data,
                                   int size, int ufd)
 {
     struct disk *disk = dir->disk;
@@ -285,7 +238,7 @@ static unsigned char *create_file(struct directory *dir,
 static int copy_file(struct directory *dir, const char *filename)
 {
     int size;
-    char mangled_name[12];
+    unsigned char mangled_name[12];
     unsigned char *data;
     unsigned char *header;
 
@@ -303,7 +256,7 @@ static int copy_file(struct directory *dir, const char *filename)
  */
 static struct directory *make_ufd(struct directory *dir, const char *filename)
 {
-    char mangled_name[12];
+    unsigned char mangled_name[12];
     unsigned char bitmap[253];
     unsigned char *header;
     struct directory *ufd;
