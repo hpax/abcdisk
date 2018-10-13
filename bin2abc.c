@@ -5,7 +5,7 @@
  * .bac or .abs file.
  */
 
-#include "compiler.h"
+#include "util.h"
 #include "bin2abc.h"
 
 /* Aren't modern computers nice? */
@@ -75,6 +75,7 @@ const char *program_name;
 
 static no_return usage(void)
 {
+    fprintf(stderr, "abcdisk %s\n", VERSION);
     fprintf(stderr, "Type %s --help for usage instructions\n", program_name);
     exit(1);
 }
@@ -118,6 +119,7 @@ static unsigned long intarg(const char *arg)
 
 static no_return help(void)
 {
+    printf("abcdisk %s\n", VERSION);
     printf("Usage: %s [options...] inputfiles...\n"
            "Options:\n"
            "  -1, --bac80       generate a .bac file for ABC80\n"
@@ -132,7 +134,9 @@ static no_return help(void)
            "  -s, --origin #    specify the load address for a binary file\n"
            "  -e, --entry #     specify the entry point of the program\n"
            "  -z, --bss #       pad the output with # bytes of zero\n"
-           "  -h, --help        show this help text\n", program_name);
+           "  -h, --help        show this help text\n"
+	   "      --version     print the program version\n"
+	   , program_name);
     exit(0);
 }
 
@@ -200,6 +204,9 @@ int main(int argc, char *argv[])
                     entrypt = intarg(LONG_ARG());
                 } else if (!strcmp(optstr, "bss") || !strcmp(optstr, "zero")) {
                     bss += intarg(LONG_ARG());
+		} else if (!strcmp(optstr, "version")) {
+		    printf("abcdisk %s\n", VERSION);
+		    exit(0);
                 } else if (!strcmp(optstr, "help")) {
                     help();
                 } else {

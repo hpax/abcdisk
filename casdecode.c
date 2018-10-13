@@ -6,12 +6,8 @@
  * sox muzak.wav --endian little -c 1 -s muzak.raw
  */
 
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
+#include "util.h"
 #include <math.h>
-#include <locale.h>
-#include <inttypes.h>
 
 static unsigned int xtime;
 
@@ -226,7 +222,8 @@ int main(int argc, char *argv[])
 
     setlocale(LC_ALL, "");
 
-    if (argc < 2 || !strcmp(argv[1], "-h") || !strcmp(argv[1], "--help")) {
+    if (argc < 2 || (argv[1][0] == '-' && !argv[1][1])) {
+	fprintf(stderr, "abcdisk %s\n", VERSION);
 	fprintf(stderr, "Usage: %s input.wav [samplerate [threshold_hz [cutoff]]]\n", argv[0]);
 	exit(1);
     }

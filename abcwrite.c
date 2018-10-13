@@ -412,6 +412,7 @@ int main(int argc, char *argv[])
     program = argv[0];
 
     if (argc != 4 || !(fmt = get_format(argv[1]))) {
+	fprintf(stderr, "abcdisk %s\n", VERSION);
         fprintf(stderr, "Usage: %s format indir outfile\n", argv[0]);
         show_formats(stderr);
         return 1;

@@ -1,13 +1,10 @@
-#include <stdio.h>
-#include <string.h>
-#include <stdlib.h>
-#include <errno.h>
-
 /*
  * deinter.c
  *
  * Undo software interleaving
  */
+
+#include "util.h"
 
 int main(int argc, char *argv[])
 {
@@ -18,7 +15,8 @@ int main(int argc, char *argv[])
     char *buf;
     int i, j;
 
-    if (argc < 2 || !strcmp(argv[1], "-h") || !strcmp(argv[1], "--help")) {
+    if (argc < 2 || (argv[1][0] == '-' && !argv[1][1])) {
+	fprintf(stderr, "abcdisk %s\n", VERSION);
         fprintf(stderr, "Usage: %s file [ileave [ilsize [sector]]]\n", argv[0]);
         exit(1);
     }

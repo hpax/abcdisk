@@ -2,6 +2,7 @@
 #define UTIL_H
 
 #include "compiler.h"
+#include "patchlevel.h"
 
 struct diskfmt {
     const char *name;
