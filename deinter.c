@@ -31,7 +31,7 @@ int main(int argc, char *argv[])
     ilsize = (argc > 3) ? atoi(argv[3]) : 16;
     sectsize = (argc > 4) ? atoi(argv[4]) : 256;
 
-    buf = malloc(sectsize * ilsize);
+    buf = xmalloc(sectsize * ilsize);
 
     while (fread(buf, 1, sectsize * ilsize, f))
         for (i = 0, j = 0; i < ilsize; i++, j = (j + ileave) % ilsize)

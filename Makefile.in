@@ -41,10 +41,10 @@ abcwrite$(X): abcwrite.$(O) mangle.$(O) util.$(O) formats.$(O) clib/dirent.$(O)
 abcread$(X): abcread.$(O) unmangle.$(O) util.$(O) formats.$(O)
 	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
 
-abctext$(X): deinter.$(O)
+abctext$(X): abctext.$(O)
 	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
 
-deinter$(X): deinter.$(O)
+deinter$(X): deinter.$(O) util.$(O)
 	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
 
 casdecode$(X): casdecode.$(O) unmangle.$(O)
