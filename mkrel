@@ -33,7 +33,7 @@ for target in x86_64-w64-mingw32 i686-w64-mingw32; do
     mv "$pv" _build
     mkdir "$pv"
     cp $(find _build -type f -name '*.exe') "$pv"/
-    for f in $(find _build -type f name '*.txt'); do
+    for f in $(find _build -type f -name '*.txt'); do
 	todos < "$f" > "$pv"/"$(basename "$f")"
     done
     for d in $windll; do
