@@ -14,6 +14,9 @@
 *.def
 *.zip
 *.err
+*.abs
+*.reloc
+*.bac
 /asmsrc/*.c
 /asmsrc/*.h
 abcread
@@ -31,3 +34,4 @@ bin2abc
 /config.status
 /configure
 /Makefile
+/rel
