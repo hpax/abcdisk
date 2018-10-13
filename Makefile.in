@@ -50,11 +50,9 @@ deinter$(X): deinter.$(O) util.$(O)
 casdecode$(X): casdecode.$(O) unmangle.$(O)
 	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
 
-BIN2ABCOBJ = bin2abc.$(O) ihex.$(O) abs.$(O) relocs.$(O) \
+bin2abc$(X): bin2abc.$(O) ihex.$(O) abs.$(O) relocs.$(O) \
 	     bac80.$(O) bac800.$(O) $(BINO)
-
-bin2abc$(X): $(BIN2ABCOBJ) $(HDRS)
-	$(CC) $(LDFLAGS) -o $@ $(BIN2ABCOBJ) $(LIBS)
+	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
 
 .PHONY: asmsrc
 asmsrc:
