@@ -38,6 +38,7 @@ _start:				; HL points here
 done:
 	defc ENTRY=done+1	; Relocation here
 	call 0			; Entry relative to start of program
+LAST_RELOC:			; Relocation data pointer left here
 	;; On stack now: retstub, iy, ix, return to BASIC
 
 retstub:
@@ -51,6 +52,5 @@ reloc_data:
 	defb NEGDATAPTR - _start
 	defb ENTRY - NEGDATAPTR - 2
 _end:
-
 	;; Follows: compacted relocations, program,
 	;; trailer: 00 00 00 00 FF FB FF = no long variables

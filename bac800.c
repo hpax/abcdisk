@@ -30,7 +30,7 @@ int writebac800(FILE * out, const uint8_t * data, int len, int origin,
     } else {
         loader = bac800_bin;
         loaderlen = sizeof bac800_bin;
-        relocoffset = bac800_SYM__end - bac800_SYM_reloc_data;
+        relocoffset = bac800_SYM__end - bac800_SYM_LAST_RELOC;
         set16(loader + bac800_SYM_ENTRY, entrypoint);
     }
 
