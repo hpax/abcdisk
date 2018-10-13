@@ -13,6 +13,7 @@ cd rel/"$pv"
 cd "$pv"
 ./autogen.sh
 make -C asmsrc
+make -C asmsrc clean
 cd ..
 tar cvvf "$pv".tar "$pv"
 rm -f "$pv".tar.xz "$pv".tar.gz
