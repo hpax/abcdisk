@@ -32,11 +32,11 @@ struct disk {
 
 const struct diskfmt *get_format(const char *);
 void show_formats(FILE *);
-struct disk *allocate_disk(const struct diskfmt *fmt);
+struct disk * safe_alloc allocate_disk(const struct diskfmt *fmt);
 
 extern const char *program;
-void *xmalloc(size_t);
-void *xzalloc(size_t);
+void * safe_malloc(1) xmalloc(size_t);
+void * safe_malloc(1) xzalloc(size_t);
 
 static inline void mark_used(struct disk *disk, unsigned int cluster)
 {

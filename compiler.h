@@ -201,4 +201,48 @@ typedef int mode_t;
 # define is_constant(x) false
 #endif
 
+/* Provide a substitute for offsetof() if we don't have one.  This
+   variant works on most (but not *all*) systems... */
+#ifndef offsetof
+# define offsetof(t,m) ((size_t)&(((t *)0)->m))
+#endif
+
+/* The container_of construct: if p is a pointer to member m of
+   container class c, then return a pointer to the container of which
+   *p is a member. */
+#ifndef container_of
+# define container_of(p, c, m) ((c *)((char *)(p) - offsetof(c,m)))
+#endif
+
+/*
+ * Hints about malloc-like functions that never return NULL
+ */
+#ifdef HAVE_FUNC_ATTRIBUTE_RETURNS_NONNULL
+# define never_null __attribute__((returns_nonnull))
+#else
+# define never_null
+#endif
+
+#ifdef HAVE_FUNC_ATTRIBUTE_MALLOC
+# define safe_alloc never_null __attribute__((malloc))
+#else
+# define safe_alloc never_null
+#endif
+
+#ifdef HAVE_FUNC_ATTRIBUTE_ALLOC_SIZE
+# define safe_malloc(s) safe_alloc __attribute__((alloc_size(s)))
+# define safe_malloc2(s1,s2) safe_alloc __attribute__((alloc_size(s1,s2)))
+# define safe_realloc(s) never_null __attribute__((alloc_size(s)))
+#else
+# define safe_malloc(s) safe_alloc
+# define safe_malloc2(s1,s2) safe_alloc
+# define safe_realloc(s) never_null
+#endif
+
+#ifdef HAVE_FUNC_ATTRIBUTE_SENTINEL
+# define end_with_null __attribute__((sentinel))
+#else
+# define end_with_null
+#endif
+
 #endif /* COMPILER_H */
