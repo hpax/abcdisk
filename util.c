@@ -14,15 +14,25 @@ void *xmalloc(size_t len)
     return p;
 }
 
+void *xzalloc(size_t len)
+{
+    void *p = calloc(len, 1);
+
+    if (!p) {
+        perror(program);
+        exit(1);
+    }
+
+    return p;
+}
+
 struct disk *allocate_disk(const struct diskfmt *fmt)
 {
-    struct disk *disk = xmalloc(sizeof(struct disk));
+    struct disk *disk = xzalloc(sizeof(struct disk));
     size_t size = fmt->sectors << 8;
     int i, starter;
     int secperclust = 1 << fmt->cluster_shift;
     unsigned char *p;
-
-    memset(disk, 0, sizeof *disk);
 
     disk->fmt = fmt;
     disk->image = xmalloc(size);
@@ -41,7 +51,7 @@ struct disk *allocate_disk(const struct diskfmt *fmt)
         mark_used(disk, i);     /* Mark nonexistent clusters busy */
 
     /* 239..254 is the MFD bitmap */
-    disk->bitmap[239] = 0x01;   /* Reserved entry */
+    memset(&disk->bitmap[239], 0x01, fmt->dirsecs);
 
     /* This is claimed in a message found on ABC-klubben MSG */
     disk->bitmap[0xff] = fmt->cluster_shift;
@@ -56,9 +66,12 @@ struct disk *allocate_disk(const struct diskfmt *fmt)
     memcpy(disk->bitmap + 256, disk->bitmap, 256);
 
     /* Create MFD directory sectors */
-    p = disk->mfd.dirsec + (fmt->dirsec[0] << 8);
-    memset(p, 0x00, 16);        /* Reserved entry */
-    memset(p + 16, 0xff, (fmt->dirsecs << 8) - 16);
+    p = disk->mfd.dirsec;
+    for (i = 0; i < fmt->dirsecs; i++) {
+      memset(p, 0x00, 16);	/* Reserved entry */
+      memset(p + 16, 0xff, 256-16);
+      p += 256;
+    }
 
     return disk;
 }

@@ -35,6 +35,7 @@ struct disk *allocate_disk(const struct diskfmt *fmt);
 
 extern const char *program;
 void *xmalloc(size_t);
+void *xzalloc(size_t);
 
 static inline void mark_used(struct disk *disk, unsigned int cluster)
 {
