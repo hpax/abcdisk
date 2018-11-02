@@ -1,3 +1,4 @@
+#include "abcdisk.h"
 #include "bin2abc.h"
 #include "asmsrc/bac80.h"
 #include "asmsrc/bac80r.h"
@@ -172,7 +173,7 @@ static const uint8_t stop_stmt[] = {
  * Main routine
  */
 int writebac80(FILE * out, const uint8_t * data, int len, int origin,
-               int entrypoint, bool driver, const uint8_t *chain)
+               int entrypoint, bool driver, const char *chain)
 {
     struct basic_block blk;
     uint8_t *loader, *relocdata;
@@ -217,7 +218,7 @@ int writebac80(FILE * out, const uint8_t * data, int len, int origin,
     }
 
     set16(run_prefix + RUN_CALL_OFFSET, loader_offset);
-    memcpy(run_prefix + RUN_CHAIN_OFFSET, chain, CHAIN_LEN);
+    embed_name(run_prefix + RUN_CHAIN_OFFSET, CHAIN_LEN, chain);
 
     /* Emit the RUN call prefix */
     bacstmt(&blk, run_prefix, sizeof run_prefix);

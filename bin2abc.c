@@ -83,7 +83,7 @@ static const char no_chain[] = ":CHAINFILE:HERE:";
  * Search for a autochain filename in the header of a .bac file
  * and change it if we can find one.
  */
-static void patch_chain(const char *filename, const uint8_t *chain)
+static void patch_chain(const char *filename, const char *chain)
 {
     uint8_t block[253];
     FILE *f;
@@ -114,9 +114,9 @@ static void patch_chain(const char *filename, const uint8_t *chain)
 	limit = sizeof block - 0x14;
 	searchfor = search800;
 	endbyte = 0xb9;
-	if (chain[0] == '\r') {
+	if (!chain[0]) {
 	    /* The wipeout name is NUL: on ABC800, not an empty string */
-	    chain = (const uint8_t *)"NUL:\r\r\r\r\r\r\r\r\r\r\r\r";
+	    chain = "NUL:";
 	}
     } else {
 	/* Looks like an ABC80 .bac file */
@@ -154,8 +154,9 @@ static void patch_chain(const char *filename, const uint8_t *chain)
 	goto failure;
 
     /* We got it! */
+    embed_name(p, CHAIN_LEN, chain);
     fseek(f, p - block, SEEK_SET);
-    if ((fwrite(chain, 1, CHAIN_LEN, f) != CHAIN_LEN) || fflush(f))
+    if ((fwrite(p, 1, CHAIN_LEN, f) != CHAIN_LEN) || fflush(f))
 	goto failure;
 
     goto success;
@@ -258,7 +259,7 @@ int main(int argc, char *argv[])
     int bss = 0;
     bool driver = false;
     const char *outputfile = NULL;
-    uint8_t chain[CHAIN_LEN]; /* Filename to patch in, NOT terminated */
+    const char *chain = no_chain;
     bool patch_mode = false;
     FILE *out;
     int firstaddr, i;
@@ -268,8 +269,6 @@ int main(int argc, char *argv[])
     program_name = argv[0];
 
     (void)argc;
-
-    memcpy(chain, no_chain, CHAIN_LEN);
 
     option = &argv[1];
     while ((optstr = *option++) != NULL) {
@@ -302,11 +301,12 @@ int main(int argc, char *argv[])
                            !strcmp(optstr, "no-driver")) {
                     driver = false;
 		} else if (!strcmp(optstr, "chain")) {
-		    embed_name(chain, CHAIN_LEN, LONG_ARG());
+		    chain = LONG_ARG();
 		} else if (!strcmp(optstr, "new")) {
-		    memset(chain, '\r', CHAIN_LEN);
-		} else if (!strcmp(optstr, "no-chain")) {
-		    memcpy(chain, no_chain, CHAIN_LEN);
+		    chain = "";
+		} else if (!strcmp(optstr, "no-chain") ||
+			   !strcmp(optstr, "end")) {
+		    chain = no_chain;
 		} else if (!strcmp(optstr, "patch")) {
 		    patch_mode = true;
                 } else if (!strcmp(optstr, "output")) {
@@ -367,13 +367,13 @@ int main(int argc, char *argv[])
                         driver = false;
                         break;
 		    case 'c':
-			embed_name(chain, CHAIN_LEN, SHORT_ARG());
+			chain = SHORT_ARG();
 			break;
 		    case 'n':
-			memset(chain, '\r', CHAIN_LEN);
+			chain = "";
 			break;
 		    case 'C':
-			memcpy(chain, no_chain, CHAIN_LEN);
+			chain = no_chain;
 			break;
 		    case 'p':
 			patch_mode = true;
