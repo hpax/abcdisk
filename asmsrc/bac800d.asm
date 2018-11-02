@@ -1,19 +1,13 @@
 ;
 ; .bac device driver (load at BOTTOM) loader for ABC800
 ;
-; RET returns to BASIC, which by default ENDs, see setup800.inc.
+; RET returns to BASIC, which by default ENDs, see run800.inc.
 ;
 
 	include "setup800.inc"
+	include "run800.inc"
 
 _start:				; HL points here
-	push ix			; Save these on top of the stack
-	push iy
-	push hl
-	ld de,retstub - _start
-	add hl,de
-	ex (sp),hl		; On stack: retstub
-
 	push hl
 	ld de,reloc_data - _start
 	add hl,de
@@ -47,13 +41,7 @@ done:
 	ld hl,0
 	pop de			; DE -> data address
 	add hl,de
-	jp (hl)
-	;; On stack now: retstub, iy, ix, return to BASIC
-
-retstub:
-	pop iy
-	pop ix
-	ret
+	jp (hl)			; Jump to entrypoint
 
 	; Relocation data follows immediately afterwards
 reloc_data:

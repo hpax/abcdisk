@@ -1,11 +1,16 @@
 	org 0			; This code must be position-independent
 
 	defc END=00C9h		; END routine in BASIC ROM
+	defc RLINEo=0D71h	; Run line in BASIC ROM (11273)
+	defc RLINEn=0D6Fh	; Run line in BASIC ROM (9913)
+	defc XCHAINo=0D40h	; CHAIN to string expression on stack
+	defc XCHAINn=0D3Eh
 	defc BOFA=65052
 	defc EOFA=65054
+	defc ONERR=65076	; Target for ON ERROR GOTO
 
-	; This is encapsulated in a string expression, but it *has*
-	; to be a contiguous BASIC statement
+	; Encode explicitly as this has to be a contiguous BASIC statement
 	defb 0xcb		; String expression
 	defb '"'
-	defb _end - 4		; 4 bytes for the string overhead itself
+	defb _enddata - _data	; Length of string data
+_data:

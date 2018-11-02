@@ -5,26 +5,50 @@
 ;; after initialization, move EOFA to the same address as BOFA
 ;; and put a 01h byte at the new EOFA (this does a NEW).
 ;;
-;; To load an application that can be RUN more than once, prepend
-;; to the payload data:
-;;
-;; .defb 0x0b, 0x01, 0x00, 0x84, 0xc7
-;; .defw ENTRYPOINT		; Put relocation here
-;; .defb 0xce, 0x3a, 0xba, 0x0d, 0x01
-;;
 
 	include "setup80.inc"
 
 _start:
-	ld bc,END		; END entry point in BASIC (B = 0!)
-	push bc			; Save as return address
-	ld hl,(BOFA)		; BOFA = start of data
-	push hl			; Save for exit
-	push hl			; Save for relocation
-	ld e,l
-	ld d,h
-	ld c,(hl)		; First BASIC line = BASIC prefix
-	add hl,bc		; Skip prefix
+	pop hl			; Return address
+	pop hl			; P-code position
+	inc hl			; Skip end of integer statement
+	inc hl			; Skip string constant opcode
+	inc hl			; Skip string constant quotation mark
+	ld c,(hl)		; String length
+	inc hl
+	;; HL = string
+	;; C = string length
+	inc c	; Copy the statement trailer too for simplicity
+	inc c
+	;; Make space on the stack
+	ex de,hl
+	xor a
+	ld b,a
+	ld l,a
+	ld h,a
+	sbc hl,bc
+	add hl,sp
+	ld sp,hl		; Make space for chain string on stack
+	ex de,hl
+	push bc			; String length
+	push de			; String address
+	ld a,(hl)		; First character in chain string
+	ldir
+	push bc			; Dummy argument (=0)
+	ld c,END
+	cp a,':'		; Bogus name -> END, not CHAIN ""
+	jr z,gotretn
+	ld bc,XCHAINo
+	ld a,(bc)
+	cp 0CDh			; Old BASIC?
+	jr z,gotretn
+	ld c,XCHAINn & 0xff	; No, it's new BASIC
+gotretn:
+	push bc			; Return address
+
+	ld de,(BOFA)		; BOFA = start of data
+	push de			; Save for done
+	push de			; Save for relocation
 
 	include "copy80.inc"
 
@@ -55,9 +79,8 @@ setdelta:
 
 	include "relocate.inc"
 
-	; All done, jump to entry point
-	; Note: top of stack is 00C9h -> END, so a RET from the
-	; target routine if the same as END.
+	;; All done, jump to entry point
+	;; The stack is all set up for return to CHAIN or END
 done:
 	defc ENTRY=done+1
 	ld bc,0

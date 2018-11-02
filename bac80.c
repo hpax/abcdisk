@@ -2,15 +2,22 @@
 #include "asmsrc/bac80.h"
 #include "asmsrc/bac80r.h"
 
+#define BLKSIZE	253
+
 struct basic_block {
     FILE *out;
     int bytes;                  /* Bytes in buffer */
     int outbytes;               /* Bytes already written to file */
-    int bofaoffs;               /* Current address relative to BOFA */
     uint16_t lineno;
     uint8_t *stringptr;        /* Accumulating string data, pointer to len */
-    uint8_t data[253];
+    uint8_t data[BLKSIZE];
 };
+
+#define LINEHDR 3		/* Bytes for the BASIC line header */
+#define LINEEND 1		/* Trailing overhead for BASIC line */
+#define STRHDR  (LINEHDR+3)	/* Leading overhead bytes for string data */
+#define STREND  (LINEEND+1)	/* Trailing overhead bytes for string data */
+#define BLKFREE (BLKSIZE-1)	/* Usable bytes in a block (1 byte for EOB) */
 
 /* Finalize and output a data block */
 static void writeblock(struct basic_block *blk, bool final)
@@ -20,12 +27,11 @@ static void writeblock(struct basic_block *blk, bool final)
     if (!bytes && !final)
         return;
 
-    memset(blk->data + bytes + 1, 0, 252 - blk->bytes);
-    blk->data[blk->bytes] = final ? 1 : 0;
-    fwrite(blk->data, 1, 253, blk->out);
+    blk->data[bytes++] = final;
+    memset(blk->data + bytes, 0, BLKSIZE - bytes);
+    fwrite(blk->data, 1, BLKSIZE, blk->out);
 
-    blk->bofaoffs += blk->bytes;
-    blk->outbytes += 253;
+    blk->outbytes += BLKSIZE;
     blk->bytes = 0;
     blk->stringptr = NULL;
 }
@@ -40,10 +46,10 @@ static void closestring(struct basic_block *blk)
     if (!blk->stringptr)
         return;
 
-    *p++ = 0xbb;                /* Drop expression */
+    *p++ = 0xbb;		/* End string expression */
     *p++ = 0x0d;                /* Terminating CR */
 
-    blk->bytes += 2;
+    blk->bytes += STREND;
     blk->stringptr = NULL;
 }
 
@@ -59,21 +65,21 @@ static void stringdata(struct basic_block *blk, const uint8_t * data, int len)
         uint8_t *p = blk->data + blk->bytes;
 
         if (!blk->stringptr) {
-            if (blk->bytes >= 253 - 1 - 8) {
+	  if (blk->bytes >= BLKFREE - (STRHDR+STREND)) {
                 /* Not enough space for any string */
                 writeblock(blk, false);
                 continue;
             }
             blk->stringptr = p;
-            *p++ = 8;           /* Overhead per statement */
+            *p++ = STRHDR + STREND;	/* Overhead per statement */
             p = set16(p, ++blk->lineno);
-            *p++ = 0xcb;        /* String */
-            *p++ = '"';         /* Which kind of quotation mark */
-            *p++ = 0;           /* String length */
-            blk->bytes += 6;
+            *p++ = 0xcb;        	/* String */
+	    *p++ = '"';			/* Deliminator (unused) */
+	    *p++ = 0;			/* Length of string */
+            blk->bytes += STRHDR;
         }
 
-        copylen = (253 - 1 - 2) - blk->bytes;
+        copylen = (BLKFREE - STREND) - blk->bytes;
         if (copylen > len)
             copylen = len;
 
@@ -104,55 +110,59 @@ static void bacstmt(struct basic_block *blk, const uint8_t * data, int len)
     if (blk->stringptr)
 	closestring(blk);	/* Close any open string data */
 
-    if (len > 253 - 1 - 4 - blk->bytes)
+    if (len > BLKFREE - (LINEHDR+LINEEND) - blk->bytes)
         writeblock(blk, false);
 
     p = &blk->data[blk->bytes];
-    *p++ = len + 4;             /* Length of statement */
+    *p++ = len + (LINEHDR+LINEEND);	/* Length of statement */
     p = set16(p, ++blk->lineno);        /* Line number */
-    p = mempcpy(p, data, len);  /* Actual binary data */
-    *p++ = 0x0d;                /* Terminating CR */
+    p = mempcpy(p, data, len); 		/* Actual bytecode data */
+    *p++ = 0x0d;			/* Terminating CR */
 
     blk->bytes = p - blk->data;
 }
 
 /*
- * BASIC statement for the original RUN
+ * BASIC statement for the original RUN with CHAIN option
  *
- * PRINT CALL(PEEK(65054%)+SWAP%(65055%)-xxxx%)
+ * PRINT CALL(PEEK(65054%)+SWAP%(65055%)-xxxx%) ":CHAINFILE:HERE:"
  *
  * 65054 = EOFA, since we have the loader at the end
  */
 static uint8_t run_prefix[] = {
     0x84, 0xc7, 0x1e, 0xfe, 0xce, 0x36, 0xc7, 0x1f,
     0xfe, 0xce, 0x36, 0xce, 0x34, 0xf5, 0xc7,
-    0, 0,                       /* Loader length + 2 */
-    0xf8, 0xce, 0x3a, 0xba
+    0, 0,                       /* = loader length */
+    0xf8, 0xce, 0x3a, 0xba,
+    0xcb, '"', 16,		/* String expression */
+    ':', 'C', 'H', 'A', 'I', 'N', 'F', 'I',
+    'L', 'E', ':', 'H', 'E', 'R', 'E', ':',
+    0xbb			/* End string expression */
 };
 #define RUN_CALL_OFFSET 15
+#define RUN_CHAIN_OFFSET (RUN_CALL_OFFSET+9)
 
 /*
- * This is the BASIC statement 1 POKE 65080%,CALL(yyyy%)
- * followed by an end of program marker (1 byte).  65080% is
- * the location of ERRCODE, which will be reset to -1 when
- * END is executed anyway, which will happen immediately.
+ * This is the BASIC statement:
+ *  1 IF CALL(yyyy%) END
+ * followed by an end of program marker (1 byte) (which also = END).
  *
  * This includes the BASIC statement encapsulation, since this is
  * part of the payload.
+ *
+ * The address yyyy% is set to the entry point via a normal relocation.
  */
 static uint8_t restart_prefix[] = {
-    0x11, 0x01, 0x00, 0x86, 0x81, 0xc7,
-    0x38, 0xfe,			/* Point to scratch byte (ERRCODE) */
-    0xba, 0x2c, 0xc7,
+    0x10, 0x01, 0x00, 0x88, 0xc7,
     0, 0,			/* CALL address goes here */
-    0xce, 0x3a, 0xba, 0x0d,
+    0xce, 0x3a, 0xba, 0x87, 0x03, 0x86, 0x8a, 0x01, 0x0d,
     0x01			/* End of BASIC program */
 };
-#define RESTART_CALL_OFFSET 11
+#define RESTART_CALL_OFFSET 5
 
 /*
  * STOP statement, used as end-of-data marker.  Technically,
- * any BASIC statement of 3 bytes or less would work here.
+ * any BASIC statement of 2 bytes or less would work here.
  */
 static const uint8_t stop_stmt[] = {
     0x86, 0x89			/* BASIC bytecode for STOP */
@@ -230,7 +240,6 @@ int writebac80(FILE * out, const uint8_t * data, int len, int origin,
     bacstmt(&blk, loader, loader_len);
 
     /* Write the final block */
-    closestring(&blk);
     writeblock(&blk, true);
 
     return 0;

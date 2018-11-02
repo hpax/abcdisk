@@ -11,7 +11,7 @@ copy_loop:
 	jr c,copy_done		; END/STOP is shorter than any data line
 
 	; Skip length byte + line number (2 bytes) + string opcode (3 bytes)
-	ld c,6			; BC <- 6 (header length)
+	ld bc,6
 	add hl,bc		; Skip header
 
 	; Copy payload data
