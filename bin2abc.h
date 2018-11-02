@@ -43,12 +43,14 @@ void push_reloc(uint16_t reloc);
 int pack_relocs(uint8_t ** ptr, int delta, bool adjust);
 void apply_relocs(uint8_t *data, uint16_t origin);
 
+#define CHAIN_LEN 16
+
 int writeabs(FILE * out, uint8_t * data, const bool * isset,
              int origin, int entrypoint);
 int writebac80(FILE * out, const uint8_t * data, int len, int origin,
-               int entrypoint, bool driver);
+               int entrypoint, bool driver, const uint8_t *chain);
 int writebac800(FILE * out, const uint8_t * data, int len, int origin,
-                int entrypoint, bool driver);
+                int entrypoint, bool driver, const uint8_t *chain);
 
 extern const char *program_name;
 

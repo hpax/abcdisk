@@ -70,4 +70,9 @@ void unmangle_filename(char *out, const unsigned char *in);
  */
 int mangle_name(unsigned char *dst, const char *src);
 
+/*
+ * Makes a filename suitable for embedding in a buffer.
+ */
+int embed_name(unsigned char *dst, size_t len, const char *src);
+
 #endif /* ABCDISK_H */

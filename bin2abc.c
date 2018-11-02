@@ -33,7 +33,12 @@ FILE *open_file(const char *filename, const char *mode)
 
 int close_file(FILE * f)
 {
-    int err = ferror(f);
+    int err;
+
+    if (!f)
+	return 0;
+
+    err = ferror(f);
 
     if (f != stdin && f != stdout && f != stderr)
         err |= fclose(f);
@@ -69,6 +74,100 @@ static int read_binary(const char *filename, uint16_t offset,
         isset[i] = true;
 
     return offset + n;
+}
+
+#define CHAIN_LEN 16
+static const char no_chain[] = ":CHAINFILE:HERE:";
+
+/*
+ * Search for a autochain filename in the header of a .bac file
+ * and change it if we can find one.
+ */
+static void patch_chain(const char *filename, const uint8_t *chain)
+{
+    uint8_t block[253];
+    FILE *f;
+    const uint8_t *searchfor;
+    static const uint8_t search80[4]  = {0xba, 0xcb, '"', CHAIN_LEN};
+    static const uint8_t search800[4] = {0x86, 0x0b, 0xcb, CHAIN_LEN};
+    uint8_t *p, endbyte;
+    int limit, i;
+
+    errno = 0;
+
+    f = open_file(filename, "r+b");
+    if (!f)
+	return;
+
+    /* Should definitely be in the first file block */
+    if (fread(block, 1, sizeof block, f) != sizeof block)
+	goto failure;
+
+    if ((block[0] & 0xf0) != 0x80) {
+	/* Definitely not a .bac file */
+	goto failure;
+    }
+
+    if (block[0] & 0x08) {
+	/* Looks like an ABC800 .bac file */
+	p = block + 0x14;
+	limit = sizeof block - 0x14;
+	searchfor = search800;
+	endbyte = 0xb9;
+	if (chain[0] == '\r') {
+	    /* The wipeout name is NUL: on ABC800, not an empty string */
+	    chain = (const uint8_t *)"NUL:\r\r\r\r\r\r\r\r\r\r\r\r";
+	}
+    } else {
+	/* Looks like an ABC80 .bac file */
+	p = block + 4;
+	limit = block[1] - 3 - 1; /* 3 for line header, 1 for final CR */
+	searchfor = search80;
+	endbyte = 0xbb;
+    }
+
+    /* Point p to the actual string */
+    p += 4;
+
+    /* The subtract is because we must able to fit the string+prefix+endbyte */
+    for (limit -= CHAIN_LEN+5; limit >= 0; p++, limit--) {
+	if (memcmp(p-4, searchfor, 4) || p[CHAIN_LEN] != endbyte)
+	    continue;
+
+	/*
+	 * Looks plausible. Now make sure the field looks like an
+	 * embedded filename field.
+	 */
+	for (i = 0; i < CHAIN_LEN; i++) {
+	    uint8_t c = p[i];
+	    if (c != '\r' && !(c == '.') && !(c == ':') &&
+		!(c >= '0' && c <= '9') &&
+		!(c >= 'A' && c < '_'))
+		break;		/* Not possible */
+	}
+
+	if (i == CHAIN_LEN)
+	    break;		/* Found it! */
+    }
+
+    if (limit < 0)
+	goto failure;
+
+    /* We got it! */
+    fseek(f, p - block, SEEK_SET);
+    if ((fwrite(chain, 1, CHAIN_LEN, f) != CHAIN_LEN) || fflush(f))
+	goto failure;
+
+    goto success;
+
+failure:
+    fprintf(stderr, "%s: %s: %s\n", program_name, filename,
+	    errno ? strerror(errno)
+	    : "unable to find chain file name to patch");
+
+success:
+    fclose(f);
+    return;
 }
 
 const char *program_name;
@@ -131,6 +230,10 @@ static no_return help(void)
            "  -i, --ihex        input files are in Intel hex format\n"
            "  -d, --driver      generate .bac files suitable for device drivers\n"
            "  -D, --app         generate .bac files suitable for applications\n"
+	   "  -c, --chain       run another program after termination\n"
+	   "  -n, --new         erase program after execution\n"
+	   "  -C, --no-chain    do not chain another program, normal END\n"
+	   "  -p, --patch       patch in a new chain target in an existing file\n"
            "  -s, --origin #    specify the load address for a binary file\n"
            "  -e, --entry #     specify the entry point of the program\n"
            "  -z, --bss #       pad the output with # bytes of zero\n"
@@ -155,6 +258,8 @@ int main(int argc, char *argv[])
     int bss = 0;
     bool driver = false;
     const char *outputfile = NULL;
+    uint8_t chain[CHAIN_LEN]; /* Filename to patch in, NOT terminated */
+    bool patch_mode = false;
     FILE *out;
     int firstaddr, i;
     int lastaddr = 0;
@@ -163,6 +268,8 @@ int main(int argc, char *argv[])
     program_name = argv[0];
 
     (void)argc;
+
+    memcpy(chain, no_chain, CHAIN_LEN);
 
     option = &argv[1];
     while ((optstr = *option++) != NULL) {
@@ -194,6 +301,14 @@ int main(int argc, char *argv[])
                 } else if (!strcmp(optstr, "app") ||
                            !strcmp(optstr, "no-driver")) {
                     driver = false;
+		} else if (!strcmp(optstr, "chain")) {
+		    embed_name(chain, CHAIN_LEN, LONG_ARG());
+		} else if (!strcmp(optstr, "new")) {
+		    memset(chain, '\r', CHAIN_LEN);
+		} else if (!strcmp(optstr, "no-chain")) {
+		    memcpy(chain, no_chain, CHAIN_LEN);
+		} else if (!strcmp(optstr, "patch")) {
+		    patch_mode = true;
                 } else if (!strcmp(optstr, "output")) {
                     outputfile = LONG_ARG();
                 } else if (!strcmp(optstr, "start") ||
@@ -251,6 +366,18 @@ int main(int argc, char *argv[])
                     case 'D':
                         driver = false;
                         break;
+		    case 'c':
+			embed_name(chain, CHAIN_LEN, SHORT_ARG());
+			break;
+		    case 'n':
+			memset(chain, '\r', CHAIN_LEN);
+			break;
+		    case 'C':
+			memcpy(chain, no_chain, CHAIN_LEN);
+			break;
+		    case 'p':
+			patch_mode = true;
+			break;
                     case 'z':
                         bss += intarg(SHORT_ARG());
                         break;
@@ -270,17 +397,25 @@ int main(int argc, char *argv[])
             /* Not an option, input file */
             int end;
 
-            if (ihex) {
-                end = readihex(optstr, data, isset, &entrypt);
-            } else {
-                end = read_binary(optstr, lastaddr, data, isset);
-                if (entrypt < 0 && end >= 0 && end != lastaddr)
-                    entrypt = lastaddr;
-            }
-            if (end >= 0)
-                lastaddr = end;
+	    if (patch_mode) {
+		patch_chain(optstr, chain);
+	    } else {
+		/* Read input file */
+		if (ihex) {
+		    end = readihex(optstr, data, isset, &entrypt);
+		} else {
+		    end = read_binary(optstr, lastaddr, data, isset);
+		    if (entrypt < 0 && end >= 0 && end != lastaddr)
+			entrypt = lastaddr;
+		}
+		if (end >= 0)
+		    lastaddr = end;
+	    }
         }
     }
+
+    if (patch_mode)
+	return 0;
 
     /* Find the first and last addresses in the data array */
     firstaddr = -1;
@@ -320,12 +455,12 @@ int main(int argc, char *argv[])
     switch (output) {
     case OUT_BAC80:
         err = writebac80(out, data + firstaddr, lastaddr - firstaddr + 1,
-                         firstaddr, entrypt, driver);
+                         firstaddr, entrypt, driver, chain);
         break;
 
     case OUT_BAC800:
         err = writebac800(out, data + firstaddr, lastaddr - firstaddr + 1,
-                          firstaddr, entrypt, driver);
+                          firstaddr, entrypt, driver, chain);
         break;
 
     case OUT_ABS:

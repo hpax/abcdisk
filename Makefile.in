@@ -51,7 +51,7 @@ casdecode$(X): casdecode.$(O) unmangle.$(O)
 	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
 
 bin2abc$(X): bin2abc.$(O) ihex.$(O) abs.$(O) relocs.$(O) \
-	     bac80.$(O) bac800.$(O) $(BINO)
+	     bac80.$(O) bac800.$(O) mangle.$(O) $(BINO)
 	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
 
 .PHONY: asmsrc

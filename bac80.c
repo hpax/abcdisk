@@ -73,7 +73,7 @@ static void stringdata(struct basic_block *blk, const uint8_t * data, int len)
             blk->stringptr = p;
             *p++ = STRHDR + STREND;	/* Overhead per statement */
             p = set16(p, ++blk->lineno);
-            *p++ = 0xcb;        	/* String */
+            *p++ = 0xcb;		/* String */
 	    *p++ = '"';			/* Deliminator (unused) */
 	    *p++ = 0;			/* Length of string */
             blk->bytes += STRHDR;
@@ -116,7 +116,7 @@ static void bacstmt(struct basic_block *blk, const uint8_t * data, int len)
     p = &blk->data[blk->bytes];
     *p++ = len + (LINEHDR+LINEEND);	/* Length of statement */
     p = set16(p, ++blk->lineno);        /* Line number */
-    p = mempcpy(p, data, len); 		/* Actual bytecode data */
+    p = mempcpy(p, data, len);		/* Actual bytecode data */
     *p++ = 0x0d;			/* Terminating CR */
 
     blk->bytes = p - blk->data;
@@ -172,7 +172,7 @@ static const uint8_t stop_stmt[] = {
  * Main routine
  */
 int writebac80(FILE * out, const uint8_t * data, int len, int origin,
-               int entrypoint, bool driver)
+               int entrypoint, bool driver, const uint8_t *chain)
 {
     struct basic_block blk;
     uint8_t *loader, *relocdata;
@@ -217,6 +217,7 @@ int writebac80(FILE * out, const uint8_t * data, int len, int origin,
     }
 
     set16(run_prefix + RUN_CALL_OFFSET, loader_offset);
+    memcpy(run_prefix + RUN_CHAIN_OFFSET, chain, CHAIN_LEN);
 
     /* Emit the RUN call prefix */
     bacstmt(&blk, run_prefix, sizeof run_prefix);

@@ -1,24 +1,25 @@
 /*
  * mangle.c:
  *
- * Convert a filename in host encoding to a filename in ABC format,
- * without dot.
+ * Converts filenames into ABC syntax (mangled and plain)
  *
  * Returns 0 for OK, -1 for failure (filename cannot be converted)
  */
 
 #include "abcdisk.h"
 
+static const wchar_t srcset[] =
+    L"0123456789_."
+    L"ÉABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÅÜÆØ"
+    L"éabcdefghijklmnopqrstuvwxyzäöåüæø";
+static const unsigned char dstset[] =
+    "0123456789_."
+    "@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^[\\"
+    "@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^[\\";
+
+/* Produces a mangled name, without dot */
 int mangle_name(unsigned char *dst, const char *src)
 {
-    static const wchar_t srcset[] =
-        L"0123456789_."
-        L"ÉABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÅÜÆØ"
-        L"éabcdefghijklmnopqrstuvwxyzäöåüæø";
-    static const unsigned char dstset[] =
-        "0123456789_."
-        "@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^[\\"
-        "@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^[\\";
     unsigned char *d = dst;
     const char *s, *p;
     wchar_t sc;
@@ -51,5 +52,37 @@ int mangle_name(unsigned char *dst, const char *src)
             *d++ = dc;
     }
 
-    return 0;
+    return *s ? -1 : 0;
+}
+
+/*
+ * Produces an unformatted filename in a buffer padded with CR.
+ */
+int embed_name(unsigned char *dst, size_t len, const char *src)
+{
+    unsigned char *d = dst;
+    const char *s = src;
+    wchar_t sc;
+    const wchar_t *scp;
+    char dc;
+    int n;
+
+    memset(dst, '\r', len);
+
+    mbtowc(NULL, NULL, 0);      /* Reset the shift state */
+
+    while (d < dst + len && (n = mbtowc(&sc, s, (size_t) ~ 0)) > 0) {
+        s += n;
+
+        if ((scp = wcschr(srcset, sc))) {
+            dc = dstset[scp - srcset];
+        } else if (sc == L':') {
+	    dc = ':';
+	} else {
+	    return -1;
+	}
+	*d++ = dc;
+    }
+
+    return *s ? -1 : 0;
 }

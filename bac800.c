@@ -8,7 +8,7 @@ static const uint8_t trailer[] = {
 };
 
 int writebac800(FILE * out, const uint8_t * data, int len, int origin,
-                int entrypoint, bool driver)
+                int entrypoint, bool driver, const uint8_t *chain)
 {
     uint8_t *loader, *relocdata;
     int loaderlen, reloclen, relocoffset;
@@ -38,8 +38,14 @@ int writebac800(FILE * out, const uint8_t * data, int len, int origin,
     if (reloclen < 0)
         return -1;
 
+    /* These fields are common to both bac800 and bac800d */
     set16(loader + bac800_SYM_PRGSZ,
           loaderlen + reloclen + len + sizeof trailer);
+
+    if (chain[0] == '\r')
+      chain = "NUL:\r\r\r\r\r\r\r\r\r\r\r\r";
+
+    memcpy(loader + bac800_SYM_b_chainstr, chain, CHAIN_LEN);
 
     if (driver) {
         set16(loader + bac800d_SYM_DATA_OFFSET,
