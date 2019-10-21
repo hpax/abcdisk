@@ -27,7 +27,7 @@ ithabs
 casdecode
 bin2abc
 /autoconf/aclocal.m4
-/autoconf/aux
+/autoconf/helpers
 /config/config.h
 /config/config.h.in
 /config.log
