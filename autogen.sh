@@ -20,8 +20,9 @@ if test ! x"$autolib" = x; then
     for prg in install-sh compile config.guess config.sub; do
 	# Update autoconf helpers if and only if newer ones are available
 	if test -f "$autolib"/"$prg" && \
-		( test -f "$autolib"/"$prg" && \
-		      sed -n -r -e \
+		! test -f autoconf/helpers/"$prg" || \
+		    ( test -f "$autolib"/"$prg" && \
+			  sed -n -r -e \
 			  's/^(scriptver(|sion)|timestamp)=['\''"]?([^'\''"]+).*$/\3/p' \
 			  "$autolib"/"$prg" autoconf/helpers/"$prg" | \
 			  sort --check=quiet; test $? -ne 0 )
@@ -43,14 +44,16 @@ if test ! -f autoconf/aclocal.m4; then
 fi
 rm -rf autoconf/*m4.old
 "$AUTOHEADER" -B autoconf
-if [ -f config/config.h.in -a config/config.h.in -nt config/unconfig.h ]; then
-    # Create a file corresponding to a completely empty configure
-    # instance, commenting out the #undef directives from the template
-    # just like configure would do.
-    perl -np < config/config.h.in > config/unconfig.h \
-	 -e 's:^(\#\s*undef\s.*)$:/* $1 */:;' \
-	 -e 's:config/config.h.in:config/unconfig.h:;' \
-	 -e 's:autoheader:autogen.sh:;'
+if test -f config/config.h.in; then
+    if test config/config.h.in -nt config/unconfig.h; then
+	# Create a file corresponding to a completely empty configure
+	# instance, commenting out the #undef directives from the template
+	# just like configure would do.
+	perl -np < config/config.h.in > config/unconfig.h \
+	     -e 's:^(\#\s*undef\s.*)$:/* $1 */:;' \
+	     -e 's:config/config.h.in:config/unconfig.h:;' \
+	     -e 's:autoheader:autogen.sh:;'
+    fi
 fi
 "$AUTOCONF" -B autoconf
 rm -rf autom4te.cache config.log config.status config/config.h Makefile
