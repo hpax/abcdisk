@@ -14,7 +14,7 @@ extract_dir_sector(struct disk *disk, const char *dirpath, int sectnr)
     unsigned char *header;
     int i, hsect, dsect, len;
     int ufd, skip, cleft;
-    FILE *f;
+    FILE *f = NULL;
 
     /* 16 directory entries per sector */
     sector = disk->image + (sectnr << 8);
