@@ -1,12 +1,13 @@
 /*
  * Decode ABC80 cassette files
  *
- * Convert to single channel 16-bit with appropriate endianness first:
+ * Uses libsndfile to parse the input file format.
  *
  * sox muzak.wav --endian little -c 1 -s muzak.raw
  */
 
 #include "abcdisk.h"
+#include <sndfile.h>
 #include <math.h>
 
 static unsigned int xtime;
@@ -175,40 +176,57 @@ static void process_flank(unsigned int time)
 
 int main(int argc, char *argv[])
 {
-    unsigned int frequency;
-    FILE *f;
-    int16_t samp, osamp;
+    SNDFILE *f;
+    double samp, osamp, scale;
     double v, k, cutoff, thresh;
+    double *frame;
     unsigned int state;
     unsigned int time, ptime;
+    int i;
+    SF_INFO sfinfo;
 
     setlocale(LC_ALL, "");
 
     if (argc < 2 || (argv[1][0] == '-' && !argv[1][1])) {
 	fprintf(stderr, "abcdisk %s\n", VERSION);
-	fprintf(stderr, "Usage: %s input.wav [samplerate [threshold_hz [cutoff]]]\n", argv[0]);
+	fprintf(stderr, "Usage: %s inputfile [threshold_hz [cutoff]]\n", argv[0]);
 	exit(1);
     }
 
-    f = fopen(argv[1], "rb");
+    memset(&sfinfo, 0, sizeof sfinfo);
+    f = sf_open(argv[1], SFM_READ, &sfinfo);
     if (!f) {
-	perror(argv[1]);
+	fprintf(stderr, "%s: %s: %s\n", argv[0], argv[1], sf_strerror(NULL));
 	exit(1);
     }
 
-    frequency = (argc > 2) ? strtoul(argv[2], NULL, 0) : 44100;
-    thresh = (argc > 3) ? atof(argv[3]) : 5300.0;
-    cutoff = (argc > 4) ? atof(argv[4]) : 0.0;
+    thresh = ((argc > 2) ? atof(argv[2]) : 5300.0)/32768.0;
+    cutoff = (argc > 3) ? atof(argv[3]) : 0.0;
 
     /* XXX: For ABC800 tapes, need to switch to 2400 baud after header */
-    k = exp(-cutoff / frequency);
-    xtime = frequency / 700;    /* Samples per baud */
+    k = exp(-cutoff / sfinfo.samplerate);
+    xtime = sfinfo.samplerate / 700;    /* Samples per baud */
 
     state = time = ptime = 0;
-    samp = osamp = 0;
+    samp = osamp = 0.0;
     v = 0.0;
 
-    while (fread(&samp, 1, 2, f) == 2) {
+    frame = calloc(sizeof *frame, sfinfo.channels);
+    if (!frame) {
+	perror(argv[0]);
+	exit(1);
+    }
+    scale = 1.0/sfinfo.channels;
+
+    while (sf_readf_double(f, frame, 1) == 1) {
+	/* Average between channels */
+	samp = 0.0;
+	for (i = 0; i < sfinfo.channels; i++)
+	    samp += frame[i];
+	samp *= scale;
+
+	/* samp is now a normalized value in the range +/- 1.0 */
+
         /* Emulate high pass filter in ABC80 */
         v = (v * k) + (samp - osamp);
         osamp = samp;
@@ -229,7 +247,7 @@ int main(int argc, char *argv[])
         time++;
     }
 
-    fclose(f);
+    sf_close(f);
 
     return 0;
 }

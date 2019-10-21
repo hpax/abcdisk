@@ -100,6 +100,9 @@ AC_CHECK_FUNCS([_findfirst _findfirst64])
 dnl Math
 AC_SEARCH_LIBS(exp, [m])
 
+dnl libsndfile
+AC_SEARCH_LIBS(sf_readf_double, [sndfile])
+
 dnl Programs
 AC_PROG_MKDIR_P
 
