@@ -24,7 +24,7 @@ static const struct diskfmt formats[] = {
      * mapping than the physical one (which is 77/2/26), and
      * then the last virtual track is only partially filled.
      */
-    { "abc838",     126,2,16, 4004, 0,  6, { 8, 16 },  8 },
+    { "abc838",     126,2,16, 4004, 2,  6, { 8, 16 },  8 },
     { "abc838-ufd", 126,2,16, 4004, 2, 14, { 16, 0 }, 16 },
     { "sf",         126,2,16, 4004, 2, 14, { 16, 0 }, 16 },
     { "hd",         F(238,8,32), 5, 14, { 16, 0 }, 16 },
