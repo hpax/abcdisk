@@ -390,6 +390,11 @@ int main(int argc, char *argv[])
         return 1;
     }
     fwrite(disk->image, 1, fmt->sectors << 8, f);
+    fflush(f);
+    if (ferror(f)) {
+      perror(argv[3]);
+      return 1;
+    }
     if (f != stdout)
         fclose(f);
 

@@ -106,7 +106,15 @@ int main(int argc, char *argv[])
     disk = allocate_disk(fmt);
 
     f = !strcmp(argv[2], "-") ? stdin : fopen(argv[2], "rb");
+    if (!f) {
+       perror(argv[2]);
+       exit(1);
+    }
     fread(disk->image, 1, fmt->sectors << 8, f);
+    if (ferror(f)) {
+       perror(argv[2]);
+       exit(1);
+    }
     if (f != stdin)
         fclose(f);
 
