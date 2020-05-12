@@ -76,3 +76,11 @@ struct disk *allocate_disk(const struct diskfmt *fmt)
 
     return disk;
 }
+
+void free_disk(struct disk *disk)
+{
+    if (disk) {
+	free(disk->image);
+	free(disk);
+    }
+}

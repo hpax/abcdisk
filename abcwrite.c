@@ -398,5 +398,7 @@ int main(int argc, char *argv[])
     if (f != stdout)
         fclose(f);
 
+    free_disk(disk);
+
     return 0;
 }

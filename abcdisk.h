@@ -43,6 +43,7 @@ struct disk {
 const struct diskfmt *get_format(const char *);
 void show_formats(FILE *);
 struct disk * safe_alloc allocate_disk(const struct diskfmt *fmt);
+void free_disk(struct disk *);
 
 extern const char *program;
 void * safe_malloc(1) xmalloc(size_t);

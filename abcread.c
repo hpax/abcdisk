@@ -122,5 +122,7 @@ int main(int argc, char *argv[])
     for (i = 0; i < 16; i++)
         extract_dir_sector(disk, argv[3], i + 16);
 
+    free_disk(disk);
+
     return 0;
 }
