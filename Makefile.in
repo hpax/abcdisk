@@ -23,6 +23,9 @@ Z80ASM          = @Z80ASM@
 O		= @OBJEXT@
 X		= @EXEEXT@
 
+# Programs that may require libraries not on this system
+EXTRA_PROGS     = @EXTRA_PROGS@
+
 .SUFFIXES:
 
 .SECONDARY:
@@ -37,11 +40,11 @@ ASMC   = $(patsubst %.asm,%.c,$(wildcard asmsrc/*.asm))
 ASMH   = $(patsubst %.asm,%.h,$(wildcard asmsrc/*.asm))
 ASMO   = $(patsubst %.asm,%.$(O),$(wildcard asmsrc/*.asm))
 
-PROGS  = abcwrite$(X) abcread$(X) deinter$(X) abctext$(X) \
-	 casdecode$(X) bin2abc$(X)
+PROGS  = abcwrite abcread deinter abctext bin2abc $(EXTRA_PROGS)
+EXE    = $(patsubst %,%$(X),$(PROGS))
 HDRS   = $(wildcard *.h) $(ASMH)
 
-all : $(PROGS)
+all : $(EXE)
 
 %.bin %.map: %.asm $(ASMINC)
 	$(Z80ASM) -b -l -m -s $<
@@ -76,7 +79,7 @@ bin2abc$(X): bin2abc.$(O) ihex.$(O) abs.$(O) relocs.$(O) \
 	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
 
 clean:
-	rm -f $(PROGS)
+	rm -f $(EXE)
 	for d in $(DIRS); do \
 		for e in .$(O) .s .i .bak '~' .lis .def .sym .err; do \
 			rm -f $${d}/*$${e} ; \
