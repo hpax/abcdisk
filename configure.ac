@@ -106,6 +106,38 @@ AC_SEARCH_LIBS(sf_readf_double, [sndfile])
 dnl Programs
 AC_PROG_MKDIR_P
 
+dnl To build the assembly sources, we need z80asm from z88dk
+dnl new enough to support the --reloc-info option.
+_pa_check_z80asm='z88dk/z80asm z80asm'
+AC_ARG_WITH([z80asm],
+    AS_HELP_STRING([--with-z80asm=name],
+    [name of z88dk z80asm assembler with --reloc-info support]),
+    [_pa_check_z80asm="'$withval' $_pa_check_z80asm"])
+
+_pa_search_path_Z80ASM="${PATH_SEPARATOR}$PATH"
+AC_ARG_WITH([z88dk],
+    AS_HELP_STRING([--with-z88dk=path],
+    [path to z88dk executables (used for z80asm)]),
+    [_pa_search_path_Z80ASM="${PATH_SEPARATOR}${withval}${_pa_search_path_Z80ASM}"])
+
+AC_CACHE_CHECK([for z80asm that supports --reloc-info],
+[ac_cv_path_Z80ASM],
+[AC_PATH_PROGS_FEATURE_CHECK([Z80ASM],
+	[$_pa_check_z80asm],
+  [[
+    z80asm_out=`"$ac_path_Z80ASM" --reloc-info 2>&1 | sed -n -e 's/^\([0-9]\+\).*$/\1/p'`
+    if test x"$z80asm_out" = x1; then
+        ac_cv_path_Z80ASM="$ac_path_Z80ASM"
+	ac_path_Z80ASM_found=':'
+    fi
+    ]],
+    [ac_cv_path_Z80ASM='not found'],
+    [$_pa_search_path_Z80ASM])])
+
+Z80ASM=z80asm
+AS_IF([test x"$ac_cv_path_Z80ASM" != x'not found'], [Z80ASM="$ac_cv_path_Z80ASM"])
+AC_SUBST(Z80ASM)
+
 dnl
 dnl Check for supported gcc attributes; some compilers (e.g. Sun CC)
 dnl support these, but don't define __GNUC__ as they don't support

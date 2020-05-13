@@ -1,3 +1,5 @@
+MAKEFLAGS += -R -r
+
 top_srcdir      = @top_srcdir@
 srcdir          = @srcdir@
 VPATH           = @srcdir@
@@ -16,18 +18,37 @@ LIBS		= @LIBS@
 MKDIR		= @MKDIR_P@
 PERL		= perl
 RM_F		= rm -f
+Z80ASM          = @Z80ASM@
 
 O		= @OBJEXT@
 X		= @EXEEXT@
 
 .SUFFIXES:
 
-PROGS = abcwrite$(X) abcread$(X) deinter$(X) abctext$(X) \
-	casdecode$(X) bin2abc$(X)
-HDRS  = $(wildcard *.h asmsrc/*.h)
-BINO  = $(patsubst %.asm,%.$(O),$(wildcard asmsrc/*.asm))
+.SECONDARY:
+
+.DELETE_ON_ERROR:
+
+DIRS  = . asmsrc
+
+ASM    = $(wildcard asmsrc/*.asm)
+ASMINC = $(wildcard asmsrc/*.inc)
+ASMC   = $(patsubst %.asm,%.c,$(wildcard asmsrc/*.asm))
+ASMH   = $(patsubst %.asm,%.h,$(wildcard asmsrc/*.asm))
+ASMO   = $(patsubst %.asm,%.$(O),$(wildcard asmsrc/*.asm))
+
+PROGS  = abcwrite$(X) abcread$(X) deinter$(X) abctext$(X) \
+	 casdecode$(X) bin2abc$(X)
+HDRS   = $(wildcard *.h) $(ASMH)
 
 all : $(PROGS)
+
+%.bin %.map: %.asm $(ASMINC)
+	$(Z80ASM) -b -l -m -s $<
+
+MKCSRC = asmsrc/mkcsrc.pl
+%.c %.h: %.bin %.map $(MKCSRC)
+	$(PERL) $(MKCSRC) $(*F) $*.bin $*.map $*.c $*.h
 
 asmsrc/%.(O): asmsrc/%.c asmsrc/%.h
 	$(CC) $(CFLAGS) -c -o $@ $<
@@ -51,16 +72,17 @@ casdecode$(X): casdecode.$(O) unmangle.$(O)
 	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
 
 bin2abc$(X): bin2abc.$(O) ihex.$(O) abs.$(O) relocs.$(O) \
-	     bac80.$(O) bac800.$(O) mangle.$(O) $(BINO)
+	     bac80.$(O) bac800.$(O) mangle.$(O) $(ASMO)
 	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
 
-.PHONY: asmsrc
-asmsrc:
-	$(MAKE) -C asmsrc
-
 clean:
-	rm -f $(PROGS) *.$(O) *.s *.i *~
-	$(MAKE) -C asmsrc clean
+	rm -f $(PROGS)
+	for d in $(DIRS); do \
+		for e in .$(O) .s .i .bak '~' .lis .def .sym .err; do \
+			rm -f $${d}/*$${e} ; \
+		done \
+	done
 
 spotless: clean
-	$(MAKE) -C asmsrc spotless
+	rm -f asmsrc/*.c asmsrc/*.h asmsrc/*.bin asmsrc/*.map
+
