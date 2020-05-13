@@ -136,7 +136,11 @@ AC_CACHE_CHECK([for z80asm from zd88k],
     [$_pa_search_path_Z80ASM])])
 
 Z80ASM=z80asm
-AS_IF([test x"$ac_cv_path_Z80ASM" != x'not found'], [Z80ASM="$ac_cv_path_Z80ASM"])
+AS_IF([test x"$ac_cv_path_Z80ASM" != x'not found'],
+      [
+        Z80ASM="$ac_cv_path_Z80ASM"
+        EXTRA_PROGS="$EXTRA_PROGS bin2bac"
+      ])
 AC_SUBST(Z80ASM)
 
 dnl

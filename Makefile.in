@@ -40,9 +40,9 @@ ASMC   = $(patsubst %.asm,%.c,$(wildcard asmsrc/*.asm))
 ASMH   = $(patsubst %.asm,%.h,$(wildcard asmsrc/*.asm))
 ASMO   = $(patsubst %.asm,%.$(O),$(wildcard asmsrc/*.asm))
 
-PROGS  = abcwrite abcread deinter abctext bin2abc $(EXTRA_PROGS)
+PROGS  = abcwrite abcread deinter abctext $(EXTRA_PROGS)
 EXE    = $(patsubst %,%$(X),$(PROGS))
-HDRS   = $(wildcard *.h) $(ASMH)
+HDRS   = $(wildcard *.h)
 
 all : $(EXE)
 
@@ -53,8 +53,7 @@ MKCSRC = asmsrc/mkcsrc.pl
 %.c %.h: %.bin %.map $(MKCSRC)
 	$(PERL) $(MKCSRC) $(*F) $*.bin $*.map $*.c $*.h
 
-asmsrc/%.(O): asmsrc/%.c asmsrc/%.h
-	$(CC) $(CFLAGS) -c -o $@ $<
+asmsrc/%.c: asmsrc/%.h
 
 %.$(O): %.c $(HDRS)
 	$(CC) $(CFLAGS) -c -o $@ $<
