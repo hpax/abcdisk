@@ -109,8 +109,7 @@ dnl Programs
 AC_PROG_MKDIR_P
 
 dnl To build the assembly sources, we need z80asm from z88dk
-dnl new enough to support the --reloc-info option.
-_pa_check_z80asm='z88dk/z80asm z80asm'
+_pa_check_z80asm='z88dk/z80asm z88dk-z80asm z80asm'
 AC_ARG_WITH([z80asm],
     AS_HELP_STRING([--with-z80asm=name],
     [name of z88dk z80asm assembler with --reloc-info support]),
@@ -122,13 +121,13 @@ AC_ARG_WITH([z88dk],
     [path to z88dk executables (used for z80asm)]),
     [_pa_search_path_Z80ASM="${PATH_SEPARATOR}${withval}${_pa_search_path_Z80ASM}"])
 
-AC_CACHE_CHECK([for z80asm that supports --reloc-info],
+AC_CACHE_CHECK([for z80asm from zd88k],
 [ac_cv_path_Z80ASM],
 [AC_PATH_PROGS_FEATURE_CHECK([Z80ASM],
 	[$_pa_check_z80asm],
   [[
-    z80asm_out=`"$ac_path_Z80ASM" --reloc-info 2>&1 | sed -n -e 's/^\([0-9]\+\).*$/\1/p'`
-    if test x"$z80asm_out" = x1; then
+    if "$ac_path_Z80ASM" 2>&1 | grep -q '^Z80 Module Assembler' > /dev/null 2>&1
+    then
         ac_cv_path_Z80ASM="$ac_path_Z80ASM"
 	ac_path_Z80ASM_found=':'
     fi

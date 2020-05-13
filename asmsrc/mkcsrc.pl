@@ -24,7 +24,7 @@ close(BIN);
 
 my %syms = ();
 while (defined(my $line = <MAP>)) {
-    if ($line =~ /^(\S+)\s*\=\s*\$([0-9a-f]{4})\s*\;/i) {
+    if ($line =~ /^(\S+)\s*\=\s*\$?([0-9a-f]+)/i) {
 	$syms{$1} = hex $2;
     }
 }
