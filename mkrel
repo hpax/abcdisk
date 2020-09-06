@@ -2,6 +2,7 @@
 
 project=abcdisk
 windll=''
+winlib="$HOME/winlib"
 
 pv="$(git describe --abbrev=4)"
 
@@ -26,9 +27,10 @@ for target in x86_64-w64-mingw32; do
     mkdir "$target"
     cd "$target"
     dlldir="/usr/$target/sys-root/mingw/bin"
+    libsndfile="$winlib/$target/libsndfile"
     tar xfz ../"$pv".tar.gz
     cd "$pv"
-    ./configure --host="$target"
+    ./configure --host="$target" --with-libsndfile="$libsndfile"
     make clean
     make -j
     cd ..
@@ -39,14 +41,15 @@ for target in x86_64-w64-mingw32; do
 	todos < "$f" > "$pv"/"$(basename "$f")"
     done
     for d in $windll; do
-	cp "$dlldir"/"$d" "$pv"/
+	cp -l "$dlldir"/"$d" "$pv"/
     done
+    cp -l "$libsndfile"/*/libsndfile*.dll "$pv"/
     zip -9r -o "$pv".zip "$pv"
     cd ..
 done
 
 (
 set +xe
-rm -f "$pv"-win64.zip ; ln x86_64-w64-mingw32/"$pv".zip "$pv"-win64.zip
-rm -f "$pv"-win32.zip ; ln i686-w64-mingw32/"$pv".zip   "$pv"-win32.zip
+ln x86_64-w64-mingw32/"$pv".zip "$pv"-win64.zip
+ln i686-w64-mingw32/"$pv".zip   "$pv"-win32.zip
 ) 2>/dev/null
