@@ -105,7 +105,7 @@ AC_ARG_WITH([libsndfile],
   AS_HELP_STRING([--with-libsndfile=dir],
   [location of libsndfile install]))
 AS_IF([test x"$with_libsndfile" != xno],
-[AS_IF([test x"$with_libsndfile" != xyes],
+[AS_IF([test x"$with_libsndfile" != x -a x"$with_libsndfile" != xyes],
  [for f in "$with_libsndfile"/lib*; do
    AS_IF([test -d "$f"], [PA_ADD_LDFLAGS([-L"$f"])])
   done
