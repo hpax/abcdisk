@@ -45,6 +45,8 @@ for target in x86_64-w64-mingw32; do
     cd ..
 done
 
-set +e
+(
+set +xe
 rm -f "$pv"-win64.zip ; ln x86_64-w64-mingw32/"$pv".zip "$pv"-win64.zip
 rm -f "$pv"-win32.zip ; ln i686-w64-mingw32/"$pv".zip   "$pv"-win32.zip
+) 2>/dev/null
