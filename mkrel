@@ -12,15 +12,16 @@ cd rel/"$pv"
     tar xvvf -
 cd "$pv"
 ./autogen.sh
-make -C asmsrc
-make -C asmsrc clean
+./configure
+make asmsrc
+make clean confclean
 cd ..
 tar cvvf "$pv".tar "$pv"
 rm -f "$pv".tar.xz "$pv".tar.gz
 xz -9ek "$pv".tar
 gzip -9 "$pv".tar
 
-for target in x86_64-w64-mingw32 i686-w64-mingw32; do
+for target in x86_64-w64-mingw32; do
     rm -rf "$target"
     mkdir "$target"
     cd "$target"
@@ -44,5 +45,6 @@ for target in x86_64-w64-mingw32 i686-w64-mingw32; do
     cd ..
 done
 
-ln x86_64-w64-mingw32/"$pv".zip "$pv"-win64.zip
-ln i686-w64-mingw32/"$pv".zip   "$pv"-win32.zip
+set +e
+rm -f "$pv"-win64.zip ; ln x86_64-w64-mingw32/"$pv".zip "$pv"-win64.zip
+rm -f "$pv"-win32.zip ; ln i686-w64-mingw32/"$pv".zip   "$pv"-win32.zip

@@ -49,6 +49,9 @@ all : $(EXE)
 %.bin %.map: %.asm $(ASMINC)
 	$(Z80ASM) -b -l -m -s --inc-path=$(<D) $<
 
+.PHONY: asmsrc
+asmsrc: $(ASMC) $(ASMH)
+
 MKCSRC = asmsrc/mkcsrc.pl
 %.c %.h: %.bin %.map $(MKCSRC)
 	$(PERL) $(MKCSRC) $(*F) $*.bin $*.map $*.c $*.h
@@ -84,10 +87,19 @@ bin2abc$(X): bin2abc.$(O) ihex.$(O) abs.$(O) relocs.$(O) \
 clean:
 	rm -f $(EXE)
 	for d in $(DIRS); do \
-		for e in .$(O) .s .i .bak '~' .lis .def .sym .err; do \
+		for e in .$(O) .s .i .bak '~' .lis .lst .def .sym .err; do \
 			rm -f $${d}/*$${e} ; \
-		done \
+		done ; \
+		rm -f $${d}/\#* ; \
 	done
 
-spotless: clean
-	rm -f asmsrc/*.c asmsrc/*.h asmsrc/*.bin asmsrc/*.map
+confclean:
+	rm -f config/config.h config.*
+
+asmclean:
+	rm -f asmsrc/*.c asmsrc/*.h asmsrc/*.bin asmsrc/*.map \
+
+allclean: clean asmclean confclean
+
+spotless: allclean confclean
+	rm -f config/configure config/aclocal.m4 config/config.h.in
