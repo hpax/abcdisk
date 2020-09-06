@@ -102,4 +102,5 @@ asmclean:
 allclean: clean asmclean confclean
 
 spotless: allclean confclean
-	rm -f config/configure config/aclocal.m4 config/config.h.in
+	rm -f config/configure config/aclocal.m4 \
+	      config/config.h.in config/unconfig.h
