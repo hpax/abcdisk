@@ -45,12 +45,15 @@ void apply_relocs(uint8_t *data, uint16_t origin);
 
 #define CHAIN_LEN 16
 
-int writeabs(FILE * out, uint8_t * data, const bool * isset,
+int writeabs(FILE *out, uint8_t *data, const bool *isset,
              int origin, int entrypoint);
 int writebac80(FILE * out, const uint8_t * data, int len, int origin,
                int entrypoint, bool driver, const char *chain);
 int writebac800(FILE * out, const uint8_t * data, int len, int origin,
                 int entrypoint, bool driver, const char *chain);
+int writebas(FILE * out, uint8_t * data, const bool * isset,
+             int origin, int entrypoint, int firstline,
+	     bool subroutine, const char *chain);
 
 extern const char *program_name;
 

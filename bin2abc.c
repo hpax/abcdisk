@@ -2,7 +2,7 @@
  * bin2abc.c
  *
  * Convert a binary file either in binary or ith format to an ABC80/800
- * .bac or .abs file.
+ * .bac, .abs, or .bas (POKE) file.
  */
 
 #include "abcdisk.h"
@@ -224,6 +224,9 @@ static no_return help(void)
            "Options:\n"
            "  -1, --bac80       generate a .bac file for ABC80\n"
            "  -2, --bac800      generate a .bac file for ABC800\n"
+	   "  -t, --bas         generate a .bas file\n"
+	   "      --firstline # first line number in .bas file\n"
+	   "      --subroutine  .bas file ends in RETURN\n"
            "  -a, --abs         generate an .abs file\n"
            "  -o, --output ...  send output to a file instead of stdout\n"
            "  -r, --reloc ...   read a relocation file (.reloc from z80asm)\n"
@@ -247,7 +250,8 @@ static no_return help(void)
 enum output {
     OUT_BAC80,
     OUT_BAC800,
-    OUT_ABS
+    OUT_ABS,
+    OUT_BAS
 };
 
 int main(int argc, char *argv[])
@@ -262,6 +266,8 @@ int main(int argc, char *argv[])
     const char *chain = no_chain;
     bool patch_mode = false;
     FILE *out;
+    int firstline = 1;
+    bool subroutine=false;
     int firstaddr, i;
     int lastaddr = 0;
     int err = 0;
@@ -284,6 +290,8 @@ int main(int argc, char *argv[])
                     output = OUT_BAC800;
                 } else if (!strcmp(optstr, "abs")) {
                     output = OUT_ABS;
+		} else if (!strcmp(optstr, "bas")) {
+		    output = OUT_BAS;
                 } else if (!strcmp(optstr, "reloc")) {
 		    read_reloc_file(LONG_ARG());
                 } else if (!strcmp(optstr, "ihex") ||
@@ -319,6 +327,10 @@ int main(int argc, char *argv[])
                     entrypt = intarg(LONG_ARG());
                 } else if (!strcmp(optstr, "bss") || !strcmp(optstr, "zero")) {
                     bss += intarg(LONG_ARG());
+		} else if (!strcmp(optstr, "firstline")) {
+		    firstline = intarg(LONG_ARG());
+		} else if (!strcmp(optstr, "subroutine")) {
+		    subroutine = true;
 		} else if (!strcmp(optstr, "version")) {
 		    printf("abcdisk %s\n", VERSION);
 		    exit(0);
@@ -342,6 +354,9 @@ int main(int argc, char *argv[])
                     case 'a':
                         output = OUT_ABS;
                         break;
+		    case 't':
+			output = OUT_BAS;
+			break;
                     case 'i':
                         ihex = true;
                         break;
@@ -466,6 +481,11 @@ int main(int argc, char *argv[])
     case OUT_ABS:
 	err = writeabs(out, data, isset, firstaddr, entrypt);
         break;
+
+    case OUT_BAS:
+	err = writebas(out, data, isset, firstaddr, entrypt, firstline,
+		       subroutine, chain);
+	break;
     }
 
     err |= close_file(out);
