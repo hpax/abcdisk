@@ -9,6 +9,7 @@
 *.exe
 *.bin
 *.lis
+*.lst
 *.map
 *.sym
 *.def
