@@ -29,8 +29,7 @@ casdecode
 bin2abc
 /autoconf/aclocal.m4
 /autoconf/helpers
-/config/config.h
-/config/config.h.in
+/config
 /config.log
 /config.status
 /configure
