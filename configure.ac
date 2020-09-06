@@ -139,7 +139,7 @@ Z80ASM=z80asm
 AS_IF([test x"$ac_cv_path_Z80ASM" != x'not found'],
       [
         Z80ASM="$ac_cv_path_Z80ASM"
-        EXTRA_PROGS="$EXTRA_PROGS bin2bac"
+        EXTRA_PROGS="$EXTRA_PROGS bin2abc"
       ])
 AC_SUBST(Z80ASM)
 
