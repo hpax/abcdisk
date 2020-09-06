@@ -267,7 +267,7 @@ int main(int argc, char *argv[])
     bool patch_mode = false;
     FILE *out;
     int firstline = 1;
-    bool subroutine=false;
+    bool subroutine = false;
     int firstaddr, i;
     int lastaddr = 0;
     int err = 0;
