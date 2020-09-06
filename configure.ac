@@ -120,6 +120,7 @@ AC_SUBST(EXTRA_PROGS)
 
 dnl Programs
 AC_PROG_MKDIR_P
+AC_PROG_INSTALL
 
 dnl To build the assembly sources, we need z80asm from z88dk
 _pa_check_z80asm='z88dk/z80asm z88dk-z80asm z80asm'

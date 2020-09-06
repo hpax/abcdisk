@@ -19,6 +19,7 @@ MKDIR		= @MKDIR_P@
 PERL		= perl
 RM_F		= rm -f
 Z80ASM          = @Z80ASM@
+INSTALL         = @INSTALL@
 
 O		= @OBJEXT@
 X		= @EXEEXT@
@@ -104,3 +105,6 @@ allclean: clean asmclean confclean
 spotless: allclean confclean
 	rm -f config/configure config/aclocal.m4 \
 	      config/config.h.in config/unconfig.h
+
+install: all
+	$(INSTALL) $(EXE) $(bindir)
