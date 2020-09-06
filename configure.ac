@@ -101,8 +101,21 @@ dnl Math
 AC_SEARCH_LIBS(exp, [m])
 
 dnl libsndfile
-AC_SEARCH_LIBS(sf_readf_double, [sndfile],
-[EXTRA_PROGS='casdecode'])
+AC_ARG_WITH([libsndfile],
+  AS_HELP_STRING([--with-libsndfile=dir],
+  [location of libsndfile install]))
+AS_IF([test x"$with_libsndfile" != xno],
+[AS_IF([test x"$with_libsndfile" != xyes],
+ [for f in "$with_libsndfile"/lib*; do
+   AS_IF([test -d "$f"], [PA_ADD_LDFLAGS([-L"$f"])])
+  done
+  for f in "$with_libsndfile"/include*; do
+   AS_IF([test -d "$f"], [PA_ADD_CPPFLAGS([-I"$f"])])
+  done
+ ])
+AC_SEARCH_LIBS(sf_readf_double, [sndfile sndfile-1],
+ [EXTRA_PROGS='casdecode'])
+])
 AC_SUBST(EXTRA_PROGS)
 
 dnl Programs
