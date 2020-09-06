@@ -36,9 +36,9 @@ DIRS  = . asmsrc
 
 ASM    = $(wildcard asmsrc/*.asm)
 ASMINC = $(wildcard asmsrc/*.inc)
-ASMC   = $(patsubst %.asm,%.c,$(wildcard asmsrc/*.asm))
-ASMH   = $(patsubst %.asm,%.h,$(wildcard asmsrc/*.asm))
-ASMO   = $(patsubst %.asm,%.$(O),$(wildcard asmsrc/*.asm))
+ASMC   = $(ASM:.asm=.c)
+ASMH   = $(ASM:.asm=.h)
+ASMO   = $(ASM:.asm=.$(O))
 
 PROGS  = abcwrite abcread deinter abctext $(EXTRA_PROGS)
 EXE    = $(patsubst %,%$(X),$(PROGS))
@@ -53,7 +53,7 @@ MKCSRC = asmsrc/mkcsrc.pl
 %.c %.h: %.bin %.map $(MKCSRC)
 	$(PERL) $(MKCSRC) $(*F) $*.bin $*.map $*.c $*.h
 
-asmsrc/%.c: asmsrc/%.h
+asmsrc/%.$(O): asmsrc/%.c asmsrc/%.h
 
 %.$(O): %.c $(HDRS)
 	$(CC) $(CFLAGS) -c -o $@ $<
@@ -73,6 +73,10 @@ deinter$(X): deinter.$(O) util.$(O)
 casdecode$(X): casdecode.$(O) unmangle.$(O)
 	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
 
+bac80.$(O): asmsrc/bac80.h asmsrc/bac80r.h
+
+bac800.$(O): asmsrc/bac800.h asmsrc/bac800d.h
+
 bin2abc$(X): bin2abc.$(O) ihex.$(O) abs.$(O) relocs.$(O) \
 	     bac80.$(O) bac800.$(O) mangle.$(O) $(ASMO)
 	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
@@ -87,4 +91,3 @@ clean:
 
 spotless: clean
 	rm -f asmsrc/*.c asmsrc/*.h asmsrc/*.bin asmsrc/*.map
-
