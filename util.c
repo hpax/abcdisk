@@ -42,6 +42,9 @@ struct disk *allocate_disk(const struct diskfmt *fmt)
     disk->mfd.dirsec = disk->image + (fmt->dirsec[0] << 8);
     disk->mfd.block = 0;        /* This is the MFD */
 
+    /* Per-sector metadata available to programs */
+    disk->meta = xzalloc(fmt->sectors * sizeof(struct sectmeta));
+
     /* Post-formatting content? */
     memset(disk->image, 0x40, size);
 
@@ -81,6 +84,7 @@ void free_disk(struct disk *disk)
 {
     if (disk) {
 	free(disk->image);
+	free(disk->meta);
 	free(disk);
     }
 }

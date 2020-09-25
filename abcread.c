@@ -5,11 +5,27 @@
  */
 #include "abcdisk.h"
 
+static size_t pathprefix_len;
+
+enum sectflags {
+    SF_NOT_SEEN,
+    SF_SEEN_SYS,
+    SF_SEEN_MFD,
+    SF_SEEN_UFD,
+    SF_SEEN_HDR,
+    SF_SEEN_FILE,
+};
+
+static const char * const seen[] =
+{
+    "???", "system", "mfd", "ufd", "header", "file"
+};
+
 /* Copy files as given by tree on stdin */
 static int
 extract_dir_sector(struct disk *disk, const char *dirpath, int sectnr)
 {
-    char filename[4096], *p;
+    char filename[PATH_MAX], *p;
     unsigned char *sector;
     unsigned char *header;
     int i, hsect, dsect, len;
@@ -43,7 +59,21 @@ extract_dir_sector(struct disk *disk, const char *dirpath, int sectnr)
         p = filename + sprintf(filename, "%s/", dirpath);
         unmangle_filename(p, sector + 4);
 
-        if (ufd)
+	if (hsect >= disk->fmt->sectors) {
+	    fprintf(stderr,
+		    "%s: header sector out of range %d/%d (dir %d:%d)\n",
+		    filename + pathprefix_len,
+		    hsect, disk->fmt->sectors, sectnr, i);
+	    continue;
+	} else if (disk->meta[hsect].flags) {
+	    fprintf(stderr, "%s: header sector already visited as %s: %d/%d (dir %d:%d)\n",
+		    filename + pathprefix_len, seen[disk->meta[hsect].flags],
+		    hsect, disk->fmt->sectors, sectnr, i);
+	    continue;
+	}
+	disk->meta[hsect].flags = SF_SEEN_HDR;
+
+	if (ufd)
             make_dir(filename);
         else
             f = fopen(filename, "wb");
@@ -71,7 +101,25 @@ extract_dir_sector(struct disk *disk, const char *dirpath, int sectnr)
 
             if (skip) {
                 skip--;
-            } else if (ufd) {
+		continue;
+	    }
+
+	    if (dsect >= disk->fmt->sectors) {
+		fprintf(stderr,
+			"%s: %s sector out of range %d/%d (dir %d:%d hdr %d)\n",
+			filename + pathprefix_len, ufd ? "ufd" : "file",
+			dsect, disk->fmt->sectors, sectnr, i, hsect);
+		continue;
+	    } else if (disk->meta[dsect].flags) {
+		fprintf(stderr, "%s: %s sector already visited as %s: %d/%d (dir %d:%d hdr %d)\n",
+			filename + pathprefix_len, ufd ? "ufd" : "file",
+			seen[disk->meta[dsect].flags],
+			dsect, disk->fmt->sectors, sectnr, i, hsect);
+		continue;
+	    }
+
+	    disk->meta[dsect].flags = ufd ? SF_SEEN_UFD : SF_SEEN_FILE;
+	    if (ufd) {
                 extract_dir_sector(disk, filename, dsect);
             } else {
                 fwrite(disk->image + (dsect << 8) + 3, 1, 253, f);
@@ -118,9 +166,21 @@ int main(int argc, char *argv[])
     if (f != stdin)
         fclose(f);
 
+    /* If the target directory doesn't exist, try to create it */
+    if (mkdir(argv[3], 0777) && errno != EEXIST) {
+	perror(argv[3]);
+	exit(1);
+    }
+
+    /* The passed-in directory name */
+    pathprefix_len = strlen(argv[3]);
+
     /* Extract files */
-    for (i = 0; i < 16; i++)
-        extract_dir_sector(disk, argv[3], i + 16);
+    for (i = 0; i < disk->fmt->dirsecs; i++) {
+	int mfdsec = disk->fmt->dirsec[0] + i;
+	disk->meta[mfdsec].flags = SF_SEEN_MFD;
+        extract_dir_sector(disk, argv[3], mfdsec);
+    }
 
     free_disk(disk);
 

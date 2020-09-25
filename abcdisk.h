@@ -33,10 +33,15 @@ struct directory {
     unsigned int block;         /* UFD block pointer (0 for MFD) */
 };
 
+struct sectmeta {
+    unsigned char flags;
+};
+
 struct disk {
     const struct diskfmt *fmt;  /* Format descriptor */
     unsigned char *image;       /* Image of the disk */
     unsigned char *bitmap;      /* Pointer to the bitmap inside the disk */
+    struct sectmeta *meta;	/* Per sector backend metadata */
     struct directory mfd;       /* MFD directory descriptor */
 };
 
