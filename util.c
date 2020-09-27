@@ -81,9 +81,6 @@ struct disk *allocate_disk(const struct diskfmt *fmt)
     /* 239..254 is the MFD bitmap */
     memset(&disk->bitmap[239], 0x01, fmt->dirsecs);
 
-    /* This is claimed in a message found on ABC-klubben MSG */
-    disk->bitmap[0xff] = fmt->cluster_shift;
-
     /* Mark all the system sectors used */
     starter = ((fmt->dirsec[0] > fmt->dirsec[1])
 	       ? fmt->dirsec[0] : fmt->dirsec[1]) + fmt->dirsecs;
@@ -93,6 +90,12 @@ struct disk *allocate_disk(const struct diskfmt *fmt)
 
     /* Copy bitmap to backup empty bitmap (= bad block map) */
     memcpy(disk->bitmap + 256, disk->bitmap, 256);
+
+    /*
+     * UFD-DOS DOSGEN writes the cluster shift to the last byte in the
+     * *empty* bitmap only.
+     */
+    disk->bitmap[0x1ff] = fmt->cluster_shift;
 
     /* Create MFD directory sectors */
     p = disk->mfd.dirsec;
