@@ -53,6 +53,7 @@ void free_disk(struct disk *);
 extern const char *program;
 void * safe_malloc(1) xmalloc(size_t);
 void * safe_malloc(1) xzalloc(size_t);
+void *xrealloc(void *, size_t);
 
 static inline void mark_used(struct disk *disk, unsigned int cluster)
 {
@@ -68,7 +69,7 @@ static inline int is_used(struct disk *disk, unsigned int cluster)
  * Convert a filename in ABC format to a lower-case filename
  * in host encoding
  */
-void unmangle_filename(char *out, const unsigned char *in);
+size_t unmangle_filename(char *out, const unsigned char *in);
 
 /*
  * Convert a filename in host encoding to a filename in ABC format

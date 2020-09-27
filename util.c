@@ -4,7 +4,12 @@ const char *program;
 
 void *xmalloc(size_t len)
 {
-    void *p = malloc(len);
+    void *p;
+
+    if (!len)
+	len = 1;
+
+    p = malloc(len);
 
     if (!p) {
         perror(program);
@@ -16,11 +21,31 @@ void *xmalloc(size_t len)
 
 void *xzalloc(size_t len)
 {
-    void *p = calloc(len, 1);
+    void *p;
+
+    if (!len)
+	len = 1;
+
+    p = calloc(len, 1);
 
     if (!p) {
         perror(program);
         exit(1);
+    }
+
+    return p;
+}
+
+void *xrealloc(void *p, size_t newlen)
+{
+    if (!newlen)
+	newlen = 1;
+
+    p = realloc(p, newlen);
+
+    if (!p) {
+	perror(program);
+	exit(1);
     }
 
     return p;

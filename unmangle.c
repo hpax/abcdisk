@@ -7,7 +7,7 @@
 
 #include "abcdisk.h"
 
-void unmangle_filename(char *out, const unsigned char *in)
+size_t unmangle_filename(char *outbuf, const unsigned char *in)
 {
     static const wchar_t my_tolower[256] =
         L"\000\001\002\003\004\005\006\007\010\011\012\013\014\015\016\017"
@@ -24,6 +24,7 @@ void unmangle_filename(char *out, const unsigned char *in)
         L"\340\341\342\343\344\345\346\347\350\351\352\353\354\355\356\357"
         L"\360\361\362\363\364\365\366\367\370\371\372\373\374\375\376\377";
     int i;
+    char *out = outbuf;
 
     wctomb(NULL, 0);
 
@@ -43,4 +44,6 @@ void unmangle_filename(char *out, const unsigned char *in)
     }
 
     *out = '\0';
+
+    return out - outbuf;
 }
