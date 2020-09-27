@@ -99,6 +99,7 @@ confclean:
 
 asmclean:
 	rm -f asmsrc/*.c asmsrc/*.h asmsrc/*.bin asmsrc/*.map \
+	      asmsrc/*.lis asmsrc/*.lst
 
 allclean: clean asmclean confclean
 
