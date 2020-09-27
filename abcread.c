@@ -312,8 +312,10 @@ static bool valid_format(struct disk *disk, struct diskfmt *fmt)
     fmt->sectors = sectors;
     fmt->dirsecs = i;
 
+#ifdef DEBUG
     printf("interleave: %u  syssec: %u  cluster: %d  sectors: %u\n",
 	   fmt->il, fmt->syssec, 1 << cluster_shift, fmt->sectors);
+#endif
 
     return true;
 }
