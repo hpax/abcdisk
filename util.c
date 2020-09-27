@@ -55,7 +55,7 @@ struct disk *allocate_disk(const struct diskfmt *fmt)
 {
     struct disk *disk = xzalloc(sizeof(struct disk));
     size_t size = fmt->sectors << 8;
-    int i, starter;
+    unsigned int i, starter;
     int secperclust = 1 << fmt->cluster_shift;
     unsigned char *p;
 

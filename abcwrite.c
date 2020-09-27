@@ -125,10 +125,11 @@ static unsigned char *create_file(struct directory *dir,
                                   int size, int ufd)
 {
     struct disk *disk = dir->disk;
-    int nblocks, cluster, secperclust, clusters;
-    int dirs, dirp;             /* Directory (sector,position) */
+    int cluster;
+    unsigned int nblocks, secperclust, clusters;
+    unsigned int dirs, dirp;             /* Directory (sector,position) */
     unsigned char *dirent;
-    int blockno, cleft;
+    unsigned int blockno, cleft;
     unsigned char *header, *hdata, *dp;
 
     if (!data)

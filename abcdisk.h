@@ -15,13 +15,15 @@
 #endif
 
 struct diskfmt {
-    const char *name;
-    unsigned char c, h, s;
-    int sectors;                /* Total sectors (max 1911 clusters) */
+    const char *name;	        /* Format name */
+    unsigned int c, h, s;	/* Disk geometry, if known */
+    unsigned int sectors;       /* Total sectors (max 1911 clusters) */
     unsigned int cluster_shift; /* Size of a cluster, log2 */
-    int syssec;                 /* First system sector (bitmap) */
-    int dirsec[2];              /* First directory sector (main, backup) */
-    int dirsecs;                /* Number of directory sectors */
+    unsigned int syssec;	/* First system sector (bitmap) */
+    unsigned int dirsec[2];	/* First directory sector (main, backup) */
+    unsigned int dirsecs;	/* Number of directory sectors */
+    unsigned int il;		/* Interleave factor (normally 1) */
+    unsigned int iloffs;	/* Interleave offset (always 0?) */
 };
 
 struct disk;
@@ -63,6 +65,18 @@ static inline void mark_used(struct disk *disk, unsigned int cluster)
 static inline int is_used(struct disk *disk, unsigned int cluster)
 {
     return !!(disk->bitmap[cluster >> 3] & (0x80 >> (cluster & 7)));
+}
+
+/*
+ * Get a pointer to a certain sector, accounting for
+ * interleaving
+ */
+static inline uint8_t *get_sector(const struct disk *disk, unsigned int sectnr)
+{
+    unsigned int sintrack = sectnr % disk->fmt->s;
+    uint8_t *track = disk->image + ((sectnr - sintrack) << 8);
+    return track +
+	(((sintrack * disk->fmt->il + disk->fmt->iloffs) % disk->fmt->s) << 8);
 }
 
 /*

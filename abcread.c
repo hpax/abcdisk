@@ -33,7 +33,7 @@ extract_dir_sector(struct pathinfo *path, struct directory *dir,
 		   int sectnr, int sectindex)
 {
     struct disk *disk = dir->disk;
-    const uint8_t *sector = &disk->image[sectnr << 8];
+    const uint8_t *sector = get_sector(disk, sectnr);
     int err = 0;
     int i;
     size_t dirpath_len = path->dirpath_len;
@@ -49,10 +49,11 @@ extract_dir_sector(struct pathinfo *path, struct directory *dir,
      * from the "bitmap".
      */
     for (i = 0; i < dir->bitmap[sectindex]; i++) {
-	int hsect, dsect;
+	unsigned int hsect, dsect;
 	const uint8_t *header;
 	const uint8_t *entry = sector + (i << 4);
-	int skip, nsec, cleft, len;
+	uint8_t *sector;
+	unsigned skip, nsec, cleft, len;
 	bool is_ufd;
 	struct directory ufd;
 	FILE *f = NULL;
@@ -66,7 +67,7 @@ extract_dir_sector(struct pathinfo *path, struct directory *dir,
 	    entry[4] == 0x00 || entry[4] == 0xff)
 	    continue;           /* Empty slot */
 
-	header = disk->image + (hsect << 8);
+	header = get_sector(disk, hsect);
 
 	/* Length of file in sectors, including header block */
 	len = entry[2] + (entry[3] << 8);
@@ -125,6 +126,7 @@ extract_dir_sector(struct pathinfo *path, struct directory *dir,
         skip = 1;
         cleft = 0;
         dsect = -1;
+	sector = NULL;
         header += 4;
 
         while (len--) {
@@ -174,16 +176,16 @@ extract_dir_sector(struct pathinfo *path, struct directory *dir,
 	    }
 	    disk->meta[dsect].flags = whatami;
 
+	    sector = get_sector(disk, dsect);
+
 	    if (is_ufd) {
 		if (!ufd.bitmap) {
-		    ufd.bitmap = disk->image + (dsect << 8) + 239;
+		    ufd.bitmap = sector + 239;
 		} else {
-		    if (!ufd.dirsec)
-			ufd.dirsec = disk->image + (dsect << 8);
 		    err += extract_dir_sector(path, &ufd, dsect, nsec-2);
 		}
             } else if (f) {
-		fwrite(disk->image + (dsect << 8) + 3, 1, 253, f);
+		fwrite(sector + 3, 1, 253, f);
             }
 	}
 
@@ -197,7 +199,7 @@ extract_dir_sector(struct pathinfo *path, struct directory *dir,
 
 	if (!path->outdir) {
 	    /* Directory listing */
-	    printf("%5d %s\n", nsec, path->abcpath);
+	    printf("%5u %s\n", nsec, path->abcpath);
 	}
     }
 
@@ -214,29 +216,70 @@ static void usage(void)
     exit(1);
 }
 
-static const struct diskfmt *guess_format(const uint8_t *systrack)
+static bool valid_format(struct disk *disk, struct diskfmt *fmt)
 {
-    static struct diskfmt fmt;
-    int maxclust, nclust;
-    int ds, syssecn;
+    int i;
+    int minclust, maxclust, nclust;
+    unsigned int sectors;
+    int cluster_shift;
     const uint8_t *syssec, *empty; /* System and empty-system sectors */
 
-    fmt.name = "auto";
+    syssec = get_sector(disk, fmt->syssec);
+    empty  = get_sector(disk, fmt->syssec+1);
 
-    for (syssecn = 6; syssecn <= 14; syssecn += 8) {
-	fmt.syssec = syssecn;
-	syssec = systrack + (syssecn << 8);
-	empty  = syssec + 256;
+    cluster_shift = empty[0xff];
+    if (cluster_shift > 5)
+	return false;		/* Otherwise > 64K sectors */
 
-	fmt.cluster_shift = empty[0xff];
-	if (fmt.cluster_shift <= 5)	/* Otherwise > 64K sectors */
-	    break;			/* Is it really this simple? */
+    /*
+     * To be valid, both the syssec and the empty sec need to follow:
+     *
+     * 1. At least 24 sectors at the start need to be marked busy.
+     * 2. Any bit set in the first 239 bytes of the empty sector
+     *    must also be set in the system sector.
+     * 3. Bytes 239-254 in the system sector must be in the range 0-16,
+     *    with the number in the empty sector less than or equal
+     *    to the system sector at least for the first 8.
+     * 4. Byte 239 cannot be 0.
+     * 5. Byte 255 in the system sector must be 0 or = byte 255 in the
+     *    empty sector (= cluster size.)
+     */
+
+    for (minclust = 0; minclust < 239*8; minclust++) {
+	if (!(empty[minclust >> 3] & (0x80 >> (minclust & 7))))
+	    break;
     }
 
-    if (fmt.cluster_shift > 5) {
-	fprintf(stderr, "Invalid cluster shift: %d\n", fmt.cluster_shift);
-	return NULL;
+    if (minclust == 239*8)
+	return false;		/* Not a single usable cluster */
+    if ((minclust << cluster_shift) < 24)
+	return false;		/* Not enough space for the system */
+
+    for (i = 0; i < 239; i++) {
+	if (empty[i] & ~syssec[i])
+	    return false;
     }
+
+    if (syssec[239] == 0)
+	return false;
+
+    for (i = 239; i < 239+8; i++) {
+	if (syssec[i] > 16 || empty[i] > syssec[i])
+	    return false;
+    }
+
+    /*
+     * Some DOS versions seem to stuff different information in the
+     * empty sector here, like free sectors, so don't check
+     * the empty sector in this range?
+     */
+    for (i = 239+8; i < 239+16; i++) {
+	if (syssec[i] > 16)
+	    return false;
+    }
+
+    if (syssec[255] != 0 && syssec[255] != empty[255])
+	return false;
 
     /*
      * Clusters marked unusable in the backup system track at the end
@@ -244,35 +287,71 @@ static const struct diskfmt *guess_format(const uint8_t *systrack)
      * by bad sectors, but it doesn't actually matter.
      */
     for (maxclust = 239*8-1; maxclust >= 0; maxclust--) {
-	if (!(empty[maxclust >> 3] & (0x80 >> (maxclust & 3))))
+	if (!(empty[maxclust >> 3] & (0x80 >> (maxclust & 7))))
 	    break;
     }
 
     nclust = maxclust + 1;
-
-    fmt.sectors = nclust << fmt.cluster_shift;
-    if (fmt.sectors < 24) {
-	/* Min: 8 for sysinfo, 2x8 for dir */
-	fprintf(stderr, "Unable to locate end of disk\n");
-	return NULL;
-    }
-
-    /* We don't need a geometry to read. */
+    sectors = nclust << cluster_shift;
+    if (sectors < 24)
+	return false;
 
     /*
      * Try to figure out the location and length of the MFD. 16 refers
      * to the backup directory on ABC-DOS and the only directory on
      * UFD-DOS, so it is always safe for reading.
      */
-    fmt.dirsec[0] = fmt.dirsec[1] = 16;
-    for (ds = 0; ds < 16; ds++) {
-	if (syssec[239+ds] < 1 || syssec[239+ds] > 16)
+    fmt->dirsec[0] = fmt->dirsec[1] = 16;
+    for (i = 0; i < 16; i++) {
+	if (syssec[239+i] < 1 || syssec[239+i] > 16)
 	    break;
     }
 
-    fmt.dirsecs = ds;
+    fmt->cluster_shift = cluster_shift;
+    fmt->sectors = sectors;
+    fmt->dirsecs = i;
 
-    return &fmt;
+    printf("interleave: %u  syssec: %u  cluster: %d  sectors: %u\n",
+	   fmt->il, fmt->syssec, 1 << cluster_shift, fmt->sectors);
+
+    return true;
+}
+
+static const struct diskfmt *guess_format(uint8_t *systrack)
+{
+    struct disk disk;
+    static struct diskfmt fmt;
+
+    /* Dummy disk structure for the benefit of get_sector() */
+    memset(&disk, 0, sizeof disk);
+    disk.image = systrack;
+    disk.fmt = &fmt;
+
+    fmt.name = "auto";
+
+    /*
+     * This is used for interleave detection. Not sure if there
+     * is any sane way to look for other interleaved track sizes...
+     * definitely not without analyzing disk dumps in more detail.
+     */
+    fmt.s = 16;			/* Best guess for interleave  */
+
+    /* Try no interleaving first of all */
+    fmt.iloffs = 0;
+    fmt.il = 1;
+
+    do {
+	/* Try 6 and 14 as the system sector */
+	for (fmt.syssec = 6; fmt.syssec <= 14; fmt.syssec += 8) {
+	    if (valid_format(&disk, &fmt))
+		return &fmt;
+	}
+
+	/* The most common seem to be 1 and 7, so try in that order... */
+	fmt.il = (fmt.il + 6) % fmt.s;
+    } while (fmt.il > 1);
+
+    return NULL;		/* Can't autodetect */
 }
 
 int main(int argc, char *argv[])
@@ -280,7 +359,7 @@ int main(int argc, char *argv[])
     struct disk *disk;
     const struct diskfmt *fmt;
     FILE *f;
-    int i;
+    unsigned int i;
     const char *format, *infile, *outdir;
     uint8_t systrack[16*256];
     struct pathinfo path;
@@ -331,7 +410,7 @@ int main(int argc, char *argv[])
         fclose(f);
 
     /* If the target directory doesn't exist, try to create it */
-    if (outdir && mkdir(outdir, 0777) && errno != EEXIST) {
+    if (outdir && make_dir(outdir) && errno != EEXIST) {
 	perror(outdir);
 	exit(1);
     }
@@ -359,8 +438,7 @@ int main(int argc, char *argv[])
 
     /* Process the MFD */
     disk->mfd.disk = disk;
-    disk->mfd.bitmap = disk->image + (disk->fmt->syssec << 8) + 239;
-    disk->mfd.dirsec = disk->image + (disk->fmt->dirsec[0] << 8);
+    disk->mfd.bitmap = get_sector(disk, disk->fmt->syssec) + 239;
     disk->mfd.block  = 0;
 
     for (i = 0; i < disk->fmt->dirsecs; i++) {
