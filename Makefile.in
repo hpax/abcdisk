@@ -48,7 +48,7 @@ HDRS   = $(wildcard *.h)
 all : $(EXE)
 
 %.bin %.map: %.asm $(ASMINC)
-	$(Z80ASM) -b -l -m -s --inc-path=$(<D) $<
+	$(Z80ASM) -b -l -m -s -I$(<D) $<
 
 .PHONY: asmsrc
 asmsrc: $(ASMC) $(ASMH)
