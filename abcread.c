@@ -118,6 +118,10 @@ extract_dir_sector(struct pathinfo *path, struct directory *dir,
 	    ufd.disk = disk;
 	    ufd.block = hsect >> disk->fmt->cluster_shift;
 	    len = 18;		/* Header+bitmap+16 directory sectors, max */
+	    if (!path->outdir) {
+		/* Directory listing, print directories before their content */
+		printf("      %s\n", path->abcpath);
+	    }
 	} else if (path->outdir) {
             f = fopen(path->dirpath, "wb");
 	}
@@ -198,7 +202,7 @@ extract_dir_sector(struct pathinfo *path, struct directory *dir,
 	    }
 	}
 
-	if (!path->outdir) {
+	if (!path->outdir && !is_ufd) {
 	    /* Directory listing */
 	    printf("%5u %s\n", nsec, path->abcpath);
 	}
