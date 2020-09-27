@@ -110,7 +110,8 @@ extract_dir_sector(struct pathinfo *path, struct directory *dir,
 
 	is_ufd = !memcmp(entry + 12, "Ufd", 3);
 	if (is_ufd) {
-            make_dir(path->dirpath);
+	    if (path->outdir)
+		make_dir(path->dirpath);
 	    path->dirpath[path->dirpath_len++] = '/';
 	    path->dirpath[path->dirpath_len] = '\0';
 	    memset(&ufd, 0, sizeof ufd);
