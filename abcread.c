@@ -224,18 +224,30 @@ static void usage(void)
 static bool valid_format(struct disk *disk, struct diskfmt *fmt)
 {
     int i;
-    int minclust, maxclust, nclust;
-    unsigned int sectors;
+    unsigned int minclust, maxclust, nclust;
+    unsigned int sectors, minsectors;
     int cluster_shift;
     const uint8_t *syssec, *empty; /* System and empty-system sectors */
 
     syssec = get_sector(disk, fmt->syssec);
     empty  = get_sector(disk, fmt->syssec+1);
 
-    cluster_shift = empty[0xff];
+    if (fmt->cluster_shift) {
+	if (empty[255] != 0 && empty[255] != fmt->cluster_shift)
+	    return false;
+	cluster_shift = fmt->cluster_shift;
+    } else {
+	cluster_shift = empty[255];
+    }
     if (cluster_shift > 5)
 	return false;		/* Otherwise > 64K sectors */
 
+    /*
+     * For old DOS we need 24 system sectors; for UFD-DOS we need
+     * 32.
+     */
+    minsectors = fmt->syssec + 18;
+    
     /*
      * To be valid, both the syssec and the empty sec need to follow:
      *
@@ -257,7 +269,7 @@ static bool valid_format(struct disk *disk, struct diskfmt *fmt)
 
     if (minclust == 239*8)
 	return false;		/* Not a single usable cluster */
-    if ((minclust << cluster_shift) < 24)
+    if ((minclust << cluster_shift) < minsectors)
 	return false;		/* Not enough space for the system */
 
     for (i = 0; i < 239; i++) {
@@ -291,14 +303,14 @@ static bool valid_format(struct disk *disk, struct diskfmt *fmt)
      * can be interpreted as the length of the disk. It MAY be caused
      * by bad sectors, but it doesn't actually matter.
      */
-    for (maxclust = 239*8-1; maxclust >= 0; maxclust--) {
+    for (maxclust = 239*8-1; maxclust >= minclust; maxclust--) {
 	if (!(empty[maxclust >> 3] & (0x80 >> (maxclust & 7))))
 	    break;
     }
 
     nclust = maxclust + 1;
     sectors = nclust << cluster_shift;
-    if (sectors < 24)
+    if (sectors < minsectors)
 	return false;
 
     /*
@@ -328,6 +340,8 @@ static const struct diskfmt *guess_format(uint8_t *systrack)
 {
     struct disk disk;
     static struct diskfmt fmt;
+    static const unsigned char clust_shifts[] = { 0, 2, 5 };
+    size_t cf;
 
     /* Dummy disk structure for the benefit of get_sector() */
     memset(&disk, 0, sizeof disk);
@@ -337,26 +351,34 @@ static const struct diskfmt *guess_format(uint8_t *systrack)
     fmt.name = "auto";
 
     /*
-     * This is used for interleave detection. Not sure if there
-     * is any sane way to look for other interleaved track sizes...
-     * definitely not without analyzing disk dumps in more detail.
+     * Last resort loop: try to force the cluster shift
+     * (0 = attempt autodetect)
      */
-    fmt.s = 16;			/* Best guess for interleave  */
+    for (cf = 0; cf < sizeof clust_shifts; cf++) {
+	fmt.cluster_shift = clust_shifts[cf];
+    
+	/*
+	 * This is used for interleave detection. Not sure if there
+	 * is any sane way to look for other interleaved track sizes...
+	 * definitely not without analyzing disk dumps in more detail.
+	 */
+	fmt.s = 16;			/* Best guess for interleave  */
 
-    /* Try no interleaving first of all */
-    fmt.iloffs = 0;
-    fmt.il = 1;
+	/* Try no interleaving first of all */
+	fmt.iloffs = 0;
+	fmt.il = 1;
 
-    do {
-	/* Try 6 and 14 as the system sector */
-	for (fmt.syssec = 6; fmt.syssec <= 14; fmt.syssec += 8) {
-	    if (valid_format(&disk, &fmt))
-		return &fmt;
-	}
+	do {
+	    /* Try 6 and 14 as the system sector */
+	    for (fmt.syssec = 6; fmt.syssec <= 14; fmt.syssec += 8) {
+		if (valid_format(&disk, &fmt))
+		    return &fmt;
+	    }
 
-	/* The most common seem to be 1 and 7, so try in that order... */
-	fmt.il = (fmt.il + 6) % fmt.s;
-    } while (fmt.il > 1);
+	    /* The most common seem to be 1 and 7, so try in that order... */
+	    fmt.il = (fmt.il + 6) % fmt.s;
+	} while (fmt.il > 1);
+    }
 
     return NULL;		/* Can't autodetect */
 }
