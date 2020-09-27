@@ -372,7 +372,8 @@ int main(int argc, char *argv[])
         return 1;
     }
 
-    disk = allocate_disk(fmt);
+    /* DOSGEN seems to fill the disk with 0x40 */
+    disk = allocate_disk(fmt, 0x40);
 
     /* Install files */
     if (get_files(&disk->mfd, argv[2]))

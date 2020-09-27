@@ -20,11 +20,12 @@ static const char * const seen[] =
 };
 
 struct pathinfo {
-    const char *outdir;		/* System output directory */
-    char *dirpath;		/* System directory path buffer */
-    char *abcpath;		/* Pointer into dirpath after outdir */
-    size_t dirpath_len;		/* Current length of dirpath */
-    size_t dirpath_size;	/* Allocated length of dirpath */
+    const char *infile;	       /* Host input file */
+    const char *outdir;	       /* Host output directory */
+    char *dirpath;	       /* Host directory path buffer */
+    char *abcpath;	       /* Pointer into dirpath after outdir */
+    size_t dirpath_len;	       /* Current length of dirpath */
+    size_t dirpath_size;       /* Allocated length of dirpath */
 };
 
 /* Copy files as given by tree on stdin */
@@ -94,14 +95,16 @@ extract_dir_sector(struct pathinfo *path, struct directory *dir,
 
 	if (hsect >= disk->fmt->sectors) {
 	    fprintf(stderr,
-		    "%s: header sector out of range %d/%d (dir %d:%d)\n",
-		    path->abcpath, hsect, disk->fmt->sectors, sectnr, i);
+		    "%s:%s: header sector out of range %d/%d (dir %d:%d)\n",
+		    path->infile, path->abcpath,
+		    hsect, disk->fmt->sectors, sectnr, i);
 	    err++;
 	    continue;
 	} else if (disk->meta[hsect].flags &&
 		   disk->meta[hsect].flags != SF_SEEN_HDR) {
-	    fprintf(stderr, "%s: header sector already visited as %s: %d/%d (dir %d:%d)\n",
-		    path->abcpath, seen[disk->meta[hsect].flags],
+	    fprintf(stderr, "%s:%s: header sector already visited as %s: %d/%d (dir %d:%d)\n",
+		    path->infile, path->abcpath,
+		    seen[disk->meta[hsect].flags],
 		    hsect, disk->fmt->sectors, sectnr, i);
 	    err++;
 	    continue;
@@ -164,16 +167,19 @@ extract_dir_sector(struct pathinfo *path, struct directory *dir,
 	    whatami = is_ufd ? SF_SEEN_UFD : SF_SEEN_FILE;
 	    if (dsect >= disk->fmt->sectors) {
 		fprintf(stderr,
-			"%s: %s sector out of range %d/%d (dir %d:%d hdr %d)\n",
-			path->abcpath, is_ufd ? "ufd" : "file",
+			"%s:%s: %s sector out of range %d/%d (dir %d:%d hdr %d)\n",
+			path->infile, path->abcpath,
+			is_ufd ? "ufd" : "file",
 			dsect, disk->fmt->sectors, sectnr, i, hsect);
 		err++;
 		continue;
 	    } else if (disk->meta[dsect].flags &&
 		       (whatami == SF_SEEN_UFD ||
 			disk->meta[dsect].flags != whatami)) {
-		fprintf(stderr, "%s: %s sector already visited as %s: %d/%d (dir %d:%d hdr %d)\n",
-			path->abcpath, is_ufd ? "ufd" : "file",
+		fprintf(stderr,
+			"%s:%s: %s sector already visited as %s: %d/%d (dir %d:%d hdr %d)\n",
+			path->infile, path->abcpath,
+			is_ufd ? "ufd" : "file",
 			seen[disk->meta[dsect].flags],
 			dsect, disk->fmt->sectors, sectnr, i, hsect);
 		err++;
@@ -216,7 +222,8 @@ extract_dir_sector(struct pathinfo *path, struct directory *dir,
 static void usage(void)
 {
     fprintf(stderr, "abcdisk %s\n", VERSION);
-    fprintf(stderr, "Usage: %s format|auto diskimage  [outdir]\n", program);
+    fprintf(stderr, "Usage: %s format|auto diskimage [outdir]\n", program);
+    fprintf(stderr, "       if outdir is omitted, show directory listing\n");
     show_formats(stderr);
     exit(1);
 }
@@ -426,7 +433,7 @@ int main(int argc, char *argv[])
 	usage();
     }
 
-    disk = allocate_disk(fmt);
+    disk = allocate_disk(fmt, 0xff);
 
     memcpy(disk->image, systrack, sizeof systrack);
     fread(disk->image + sizeof systrack, 1,
@@ -445,6 +452,7 @@ int main(int argc, char *argv[])
     }
 
     memset(&path, 0, sizeof path);
+    path.infile       = infile;
     path.outdir       = outdir;
     path.dirpath_len  = outdir_len = outdir ? strlen(outdir) : 0;
     path.dirpath_size = path.dirpath_len + 8192; /* Kind of arbirary */

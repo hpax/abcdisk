@@ -51,7 +51,7 @@ void *xrealloc(void *p, size_t newlen)
     return p;
 }
 
-struct disk *allocate_disk(const struct diskfmt *fmt)
+struct disk *allocate_disk(const struct diskfmt *fmt, uint8_t filler)
 {
     struct disk *disk = xzalloc(sizeof(struct disk));
     size_t size = fmt->sectors << 8;
@@ -71,7 +71,7 @@ struct disk *allocate_disk(const struct diskfmt *fmt)
     disk->meta = xzalloc(fmt->sectors * sizeof(struct sectmeta));
 
     /* Post-formatting content? */
-    memset(disk->image, 0x40, size);
+    memset(disk->image, filler, size);
 
     /* Create empty bitmap */
     memset(disk->bitmap, 0, 256);
