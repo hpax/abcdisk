@@ -51,7 +51,7 @@ int main(int argc, char *argv[])
     FILE *out = stdout;
     char buf[253], *p;
     int n, i;
-    int was_tab;
+    char lastbyte;
     int (*fput_char)(int, FILE *) = fputc;
     char * const *arg = &argv[1];
 
@@ -91,7 +91,7 @@ int main(int argc, char *argv[])
 	}
     }
 
-    was_tab = 0;
+    lastbyte = 0;
 
     while ((n = fread(buf, 1, 253, f)) > 0) {
         if (!memcmp(buf, "\0\0\0\0\0\0", 6))
@@ -99,29 +99,28 @@ int main(int argc, char *argv[])
 
         p = buf;
         while (n--) {
-            if (was_tab) {
+            if (lastbyte == '\t') {
                 /* TAB + count is used for compressed spaces */
                 i = *p;
                 while (i--)
                     fput_char(' ', out);
-                was_tab = 0;
             } else {
                 switch (*p) {
                 case '\t':
-                    was_tab = 1;
-                    break;
+                    break;	/* Skip for now, process on next iteration */
                 case '\3':
-                    n = 0;      /* ETX */
+                    n = 0;      /* ETX, jump to next block */
                     break;
-                case '\r':
-                    fput_char('\n', out);
-                    break;
+		case '\n':
+		  if (lastbyte != '\r')
+		    fput_char('\n', out);
+		  break;
                 default:
                     fput_char(*p, out);
                     break;
                 }
             }
-            p++;
+            lastbyte = *p++;
         }
     }
 
