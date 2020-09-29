@@ -4,13 +4,14 @@ project=abcdisk
 windll=''
 winlib="$HOME/winlib"
 reldir=../rel
+here="$(pwd)"
 
 pv="$(git describe --abbrev=4)"
 
 mkdir -p $reldir/"$pv"
 cd $reldir/"$pv"
 
-( cd ../.. && git archive --format=tar --prefix="$pv"/ HEAD ) | \
+( cd "$here" && git archive --format=tar --prefix="$pv"/ HEAD ) | \
     tar xvvf -
 cd "$pv"
 ./autogen.sh
