@@ -245,4 +245,7 @@ typedef int mode_t;
 # define end_with_null
 #endif
 
+/* Useful construct */
+#define ARRAY_SIZE(x) ((sizeof x)/(sizeof *(x)))
+
 #endif /* COMPILER_H */

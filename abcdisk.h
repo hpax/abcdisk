@@ -24,6 +24,8 @@ struct diskfmt {
     unsigned int dirsecs;	/* Number of directory sectors */
     unsigned int il;		/* Interleave factor (normally 1) */
     unsigned int iloffs;	/* Interleave offset (always 0?) */
+    unsigned int dstart;	/* Beginning of actual data */
+    bool chflip;		/* Flip heads and cylinders? */
 };
 
 struct disk;
@@ -31,8 +33,8 @@ struct disk;
 struct directory {
     struct disk *disk;          /* This directory belongs to... */
     unsigned char *bitmap;      /* Directory entry "bitmap" area */
-    unsigned char *dirsec;      /* Actual directory sector */
-    unsigned int block;         /* UFD block pointer (0 for MFD) */
+    unsigned int dirsec;	/* First directory sector */
+    unsigned int headsec;       /* File header sector for UFD */
 };
 
 struct sectmeta {
@@ -47,11 +49,16 @@ struct disk {
     struct directory mfd;       /* MFD directory descriptor */
 };
 
+#define MAX_CLUST      (239*8)	/* Absolute theoretical maximum */
+#define MAX_CLUSTSHIFT 5	/* Otherwise we get > 64K sectors */
+#define MAX_SECTORS    (MAX_CLUST << MAX_CLUSTSHIFT)
+
 const struct diskfmt *get_format(const char *);
 void show_formats(FILE *);
 struct disk * safe_alloc
-allocate_disk(const struct diskfmt *fmt, uint8_t filler);
+allocate_disk(const struct diskfmt *fmt);
 void free_disk(struct disk *);
+void disk_update_ptrs(struct disk *);
 
 extern const char *program;
 void * safe_malloc(1) xmalloc(size_t);
@@ -69,16 +76,10 @@ static inline int is_used(struct disk *disk, unsigned int cluster)
 }
 
 /*
- * Get a pointer to a certain sector, accounting for
- * interleaving
+ * Get a pointer to a certain sector, accounting for all the
+ * various permutation options.
  */
-static inline uint8_t *get_sector(const struct disk *disk, unsigned int sectnr)
-{
-    unsigned int sintrack = sectnr % disk->fmt->s;
-    uint8_t *track = disk->image + ((sectnr - sintrack) << 8);
-    return track +
-	(((sintrack * disk->fmt->il + disk->fmt->iloffs) % disk->fmt->s) << 8);
-}
+uint8_t *get_sector(const struct disk *disk, unsigned int sectnr);
 
 /*
  * Convert a filename in ABC format to a lower-case filename

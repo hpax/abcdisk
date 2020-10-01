@@ -119,7 +119,7 @@ extract_dir_sector(struct pathinfo *path, struct directory *dir,
 	    path->dirpath[path->dirpath_len] = '\0';
 	    memset(&ufd, 0, sizeof ufd);
 	    ufd.disk = disk;
-	    ufd.block = hsect >> disk->fmt->cluster_shift;
+	    ufd.headsec = hsect;
 	    len = 18;		/* Header+bitmap+16 directory sectors, max */
 	    if (!path->outdir) {
 		/* Directory listing, print directories before their content */
@@ -236,6 +236,7 @@ static bool valid_format(struct disk *disk, struct diskfmt *fmt)
     int cluster_shift;
     const uint8_t *syssec, *empty; /* System and empty-system sectors */
 
+    disk->fmt = fmt;
     syssec = get_sector(disk, fmt->syssec);
     empty  = get_sector(disk, fmt->syssec+1);
 
@@ -254,7 +255,7 @@ static bool valid_format(struct disk *disk, struct diskfmt *fmt)
      * 32.
      */
     minsectors = fmt->syssec + 18;
-    
+
     /*
      * To be valid, both the syssec and the empty sec need to follow:
      *
@@ -340,54 +341,72 @@ static bool valid_format(struct disk *disk, struct diskfmt *fmt)
 	   fmt->il, fmt->syssec, 1 << cluster_shift, fmt->sectors);
 #endif
 
+    disk_update_ptrs(disk);
     return true;
 }
 
-static const struct diskfmt *guess_format(uint8_t *systrack)
+static const struct diskfmt *guess_format(struct disk *disk)
 {
-    struct disk disk;
     static struct diskfmt fmt;
     static const unsigned char clust_shifts[] = { 0, 2, 5 };
-    size_t cf;
+    struct trackperm {
+	unsigned int s;
+	unsigned int dstart;
+	bool chflip;
+    };
+    static const struct trackperm trackperm[] = {
+	{ 16, 0, false },	/* Most common */
+	{ 26, 0, false },	/* 8" disks */
+	{ 26, 26, false },	/* 8" disks without stripped track 0 */
+	{ 26, 26, true },	/* d:o with sec/cyl reversed */
+    };
+    size_t cf, tp;
 
-    /* Dummy disk structure for the benefit of get_sector() */
-    memset(&disk, 0, sizeof disk);
-    disk.image = systrack;
-    disk.fmt = &fmt;
-
+    disk->fmt = &fmt;
     fmt.name = "auto";
+
+    /*
+     * These apply to 8" drives, which is the only case
+     * where this actually matters for reading...
+     */
+    fmt.c = 77;
+    fmt.h =  2;
 
     /*
      * Last resort loop: try to force the cluster shift
      * (0 = attempt autodetect)
      */
-    for (cf = 0; cf < sizeof clust_shifts; cf++) {
+    for (cf = 0; cf < ARRAY_SIZE(clust_shifts); cf++) {
 	fmt.cluster_shift = clust_shifts[cf];
-    
+
 	/*
 	 * This is used for interleave detection. Not sure if there
 	 * is any sane way to look for other interleaved track sizes...
 	 * definitely not without analyzing disk dumps in more detail.
 	 */
-	fmt.s = 16;			/* Best guess for interleave  */
+	for (tp = 0; tp < ARRAY_SIZE(trackperm); tp++) {
+	    fmt.s      = trackperm[tp].s;
+	    fmt.dstart = trackperm[tp].dstart;
+	    fmt.chflip = trackperm[tp].chflip;
 
-	/* Try no interleaving first of all */
-	fmt.iloffs = 0;
-	fmt.il = 1;
+	    /* Try no interleaving first of all */
+	    fmt.iloffs = 0;
+	    fmt.il = 1;
 
-	do {
-	    /* Try 6 and 14 as the system sector */
-	    for (fmt.syssec = 6; fmt.syssec <= 14; fmt.syssec += 8) {
-		if (valid_format(&disk, &fmt))
-		    return &fmt;
-	    }
+	    do {
+		/* Try 6 and 14 as the system sector */
+		for (fmt.syssec = 6; fmt.syssec <= 14; fmt.syssec += 8) {
+		    if (valid_format(disk, &fmt))
+			return &fmt;
+		}
 
-	    /* The most common seem to be 1 and 7, so try in that order... */
-	    fmt.il = (fmt.il + 6) % fmt.s;
-	} while (fmt.il > 1);
+		/* The most common seem to be 1 and 7, so try in that order... */
+		fmt.il = (fmt.il + 6) % fmt.s;
+	    } while (fmt.il > 1);
+	}
     }
 
-    return NULL;		/* Can't autodetect */
+    return disk->fmt = NULL;	/* Can't autodetect */
 }
 
 int main(int argc, char *argv[])
@@ -397,7 +416,6 @@ int main(int argc, char *argv[])
     FILE *f;
     unsigned int i;
     const char *format, *infile, *outdir;
-    uint8_t systrack[16*256];
     struct pathinfo path;
     size_t outdir_len;
 
@@ -418,32 +436,30 @@ int main(int argc, char *argv[])
        exit(1);
     }
 
-    if (fread(systrack, 1, sizeof systrack, f) != sizeof systrack) {
-	fprintf(stderr, "%s: disk image too short\n", infile);
-	exit(1);
-    }
-
     if (!strcmp(format, "auto") || !format[0]) {
-	fmt = guess_format(systrack);
-	if (!fmt) {
-	    fprintf(stderr, "%s: unable to guess disk format (corrupt?)\n", infile);
-	    exit(1);
-	}
+	fmt = NULL;
     } else if (!(fmt = get_format(format))) {
 	usage();
     }
 
-    disk = allocate_disk(fmt, 0xff);
+    disk = allocate_disk(fmt);
 
-    memcpy(disk->image, systrack, sizeof systrack);
-    fread(disk->image + sizeof systrack, 1,
-	  (fmt->sectors << 8) - sizeof systrack, f);
+    /* Don't error out on a short image; it might still be readable */
+    fread(disk->image, 1, (fmt ? fmt->sectors : MAX_SECTORS) << 8, f);
     if (ferror(f)) {
        perror(infile);
        exit(1);
     }
     if (f != stdin)
         fclose(f);
+
+    if (!fmt) {
+	fmt = guess_format(disk);
+	if (!fmt) {
+	    fprintf(stderr, "%s: unable to guess disk format (corrupt?)\n", infile);
+	    exit(1);
+	}
+    }
 
     /* If the target directory doesn't exist, try to create it */
     if (outdir && make_dir(outdir) && errno != EEXIST) {
@@ -474,9 +490,9 @@ int main(int argc, char *argv[])
     *path.abcpath = '\0';
 
     /* Process the MFD */
-    disk->mfd.disk = disk;
-    disk->mfd.bitmap = get_sector(disk, disk->fmt->syssec) + 239;
-    disk->mfd.block  = 0;
+    disk->mfd.disk    = disk;
+    disk->mfd.bitmap  = get_sector(disk, disk->fmt->syssec) + 239;
+    disk->mfd.headsec = 0;	/* MFDs don't have file headers */
 
     for (i = 0; i < disk->fmt->dirsecs; i++) {
 	extract_dir_sector(&path, &disk->mfd, disk->fmt->dirsec[0]+i, i);

@@ -117,23 +117,22 @@ static unsigned char *read_file(const char *filename, int *sizep)
 }
 
 /*
- * Create a file object and return a pointer to the header block.
+ * Create a file object and return the first sector number.
  */
-static unsigned char *create_file(struct directory *dir,
-                                  const unsigned char *mangled_name,
-				  unsigned char *data,
-                                  int size, int ufd)
+static unsigned int
+create_file(struct directory *dir, const unsigned char *mangled_name,
+	    unsigned char *data, int size, int ufd)
 {
     struct disk *disk = dir->disk;
     int cluster;
     unsigned int nblocks, secperclust, clusters;
     unsigned int dirs, dirp;             /* Directory (sector,position) */
     unsigned char *dirent;
-    unsigned int blockno, cleft;
-    unsigned char *header, *hdata, *dp;
+    unsigned int blockno, sector, header, cleft;
+    unsigned char *hdata, *dp;
 
     if (!data)
-        return NULL;            /* No data, not even an empty buffer */
+        return 0;	       /* No data, not even an empty buffer */
 
     nblocks = (size + 252) / 253 + 1;
     secperclust = 1 << disk->fmt->cluster_shift;
@@ -151,18 +150,17 @@ static unsigned char *create_file(struct directory *dir,
     if (dirs >= disk->fmt->dirsecs) {
         /* Directory full */
         fprintf(stderr, "%s: directory full\n", program);
-        return NULL;
+        return 0;
     }
 
-    dirent = dir->dirsec + dirs * 256 + dirp * 16;
-
+    dirent = get_sector(disk, dir->dirsec + dirs) + (dirp << 4);
     memcpy(dirent + 4, mangled_name, 11);
 
     /* Allocate first cluster */
     cluster = get_cluster(disk, clusters--);
     if (cluster < 0) {
         fprintf(stderr, "get_cluster = %d\n", cluster);
-        return NULL;
+        return 0;
     }
 
     dirent[0] = cluster >> 3;
@@ -171,10 +169,11 @@ static unsigned char *create_file(struct directory *dir,
     dirent[3] = nblocks >> 8;
 
     /* Create "file header" */
-    dp = header = disk->image + (cluster << (disk->fmt->cluster_shift + 8));
+    header = sector = cluster << disk->fmt->cluster_shift;
+    hdata = dp = get_sector(disk, sector++);
     cleft = secperclust - 1;    /* Left in the first cluster */
 
-    memset(hdata = header, 0, 256);
+    memset(hdata, 0, 256);
 
     *hdata++ = (dirp << 4) + dirs;
     *hdata++ = 0;               /* Header = block 0 */
@@ -192,16 +191,17 @@ static unsigned char *create_file(struct directory *dir,
         blockno++;
 
         if (cleft) {
-            dp += 256;          /* Subsequent sector */
+	    dp = get_sector(disk, sector++); /* Subsequent sector */
             cleft--;
         } else {
             cluster = get_cluster(disk, clusters--);
             if (cluster < 0) {
                 fprintf(stderr, "get_cluster = %d\n", cluster);
-                return NULL;
+                return 0;
             }
-            dp = disk->image + (cluster << (disk->fmt->cluster_shift + 8));
-            cleft = secperclust - 1;
+	    sector = cluster << disk->fmt->cluster_shift;
+	    dp = get_sector(disk, sector++);
+	    cleft = secperclust - 1;    /* Left in the first cluster */
             if (cluster == ((hdata[0] << 3) + (hdata[1] >> 5) + 1) &&
                 (hdata[1] & 31) < 31) {
                 hdata[1]++;
@@ -241,7 +241,7 @@ static int copy_file(struct directory *dir, const char *filename)
     int size;
     unsigned char mangled_name[12];
     unsigned char *data;
-    unsigned char *header;
+    unsigned int header;
 
     data = read_file(filename, &size);
 
@@ -259,13 +259,15 @@ static struct directory *make_ufd(struct directory *dir, const char *filename)
 {
     unsigned char mangled_name[12];
     unsigned char bitmap[253];
-    unsigned char *header;
+    unsigned int header;
+    const uint8_t *hdata;
     struct directory *ufd;
-    int dirs_block = dir->block ? dir->block + 2 : 0;
+    int dirs_block = dir->headsec ? dir->headsec + 2 : 0;
+    struct disk *disk = dir->disk;
 
     ufd = xmalloc(sizeof(struct directory));
     memset(ufd, 0, sizeof *ufd);
-    ufd->disk = dir->disk;
+    ufd->disk = disk;
 
     mangle_name(mangled_name, filename);
     memcpy(mangled_name + 8, "Ufd", 4);
@@ -275,21 +277,22 @@ static struct directory *make_ufd(struct directory *dir, const char *filename)
     bitmap[1] = dirs_block >> 8;
 
     header = create_file(dir, mangled_name, bitmap,
-                         (dir->disk->fmt->dirsecs + 1) * 253, 1);
+                         (disk->fmt->dirsecs + 1) * 253, 1);
     if (!header) {
-        fprintf(stderr, "%s: header returns NULL\n", program);
+        fprintf(stderr, "%s: invalid file header\n", program);
         return NULL;
     }
+    hdata = get_sector(disk, header);
 
-    if ((header[6] & header[7]) != 0xff) {
+    if ((hdata[6] & hdata[7]) != 0xff) {
         fprintf(stderr, "%s: discontiguous UFD (disk too fragmented)\n",
                 program);
         return NULL;
     }
 
-    ufd->bitmap = header + 256;
-    ufd->dirsec = header + 512;
-    ufd->block = (header - dir->disk->image) >> 8;
+    ufd->bitmap  = get_sector(disk, header + 1);
+    ufd->dirsec  = header + 2;
+    ufd->headsec = header;
 
     /* The UFD bitmap contains two copies of the self-pointer... */
     ufd->bitmap[5] = ufd->bitmap[0];
@@ -355,6 +358,63 @@ static int get_files(struct directory *ufd, const char *dirpath)
     return 0;
 }
 
+#define FORMAT_BYTE	0x40	/* What DOSGEN uses */
+
+/* Create an empty filesystem; disk->fmt must be valid */
+static void dosgen(struct disk *disk)
+{
+    unsigned int i, j, starter;
+    const struct diskfmt *fmt = disk->fmt;
+    size_t size = fmt->sectors << 8;
+    int secperclust = 1 << fmt->cluster_shift;
+    uint8_t *emptysys;
+
+    disk_update_ptrs(disk);
+
+    /* Fill disk with format byte */
+    memset(disk->image, FORMAT_BYTE, size);
+
+    /* Create empty bitmap */
+    memset(disk->bitmap, 0, 256);
+    for (i = fmt->sectors >> fmt->cluster_shift; i < MAX_CLUST; i++)
+        mark_used(disk, i);     /* Mark nonexistent clusters busy */
+
+    /*
+     * 239..254 is the MFD "bitmap"; some DOSGEN seem to only set 0x01
+     * for the first directory sector?
+     */
+    memset(&disk->bitmap[239], 0x01, fmt->dirsecs);
+
+    /* Mark all clusters containing system sectors used */
+    starter = ((fmt->dirsec[0] > fmt->dirsec[1])
+	       ? fmt->dirsec[0] : fmt->dirsec[1]) + fmt->dirsecs;
+    starter = (starter + secperclust - 1) >> fmt->cluster_shift;
+    for (i = 0; i < starter; i++)
+        mark_used(disk, i);
+
+    /* Copy bitmap to backup empty bitmap (= bad block map) */
+    emptysys = get_sector(disk, fmt->syssec+1);
+    memcpy(emptysys, disk->bitmap, 256);
+
+    /*
+     * UFD-DOS DOSGEN writes the cluster shift to the last byte in the
+     * *empty* bitmap only.
+     */
+    emptysys[255] = fmt->cluster_shift;
+
+    /* Create MFD directory sectors */
+    for (i = 0; i < 2; i++) {
+	unsigned int dsec = fmt->dirsec[i];
+	if (!dsec)
+	    continue;
+	for (j = 0; j < fmt->dirsecs; j++) {
+	    uint8_t *p = get_sector(disk, dsec + j);
+	    memset(p, 0x00, 16);	/* Reserved entry */
+	    memset(p + 16, 0xff, 256-16);
+	}
+    }
+}
+
 int main(int argc, char *argv[])
 {
     struct disk *disk;
@@ -372,8 +432,9 @@ int main(int argc, char *argv[])
         return 1;
     }
 
-    /* DOSGEN seems to fill the disk with 0x40 */
-    disk = allocate_disk(fmt, 0x40);
+    /* Allocate disk buffer and create a filesyste */
+    disk = allocate_disk(fmt);
+    dosgen(disk);
 
     /* Install files */
     if (get_files(&disk->mfd, argv[2]))
@@ -381,8 +442,11 @@ int main(int argc, char *argv[])
 
     /* Create backup MFD if it exists */
     if (fmt->dirsec[1]) {
-        memcpy(disk->image + (fmt->dirsec[1] << 8),
-               disk->image + (fmt->dirsec[0] << 8), fmt->dirsecs << 8);
+	unsigned int ds;
+	for (ds = 0; ds < fmt->dirsecs; ds++) {
+	    memcpy(get_sector(disk, fmt->dirsec[1] + ds),
+		   get_sector(disk, fmt->dirsec[0] + ds), 255);
+	}
     }
 
     /* Finally, write out image */

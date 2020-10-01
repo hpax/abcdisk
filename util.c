@@ -51,60 +51,63 @@ void *xrealloc(void *p, size_t newlen)
     return p;
 }
 
-struct disk *allocate_disk(const struct diskfmt *fmt, uint8_t filler)
+/*
+ * Get a pointer to a certain sector, accounting for all the
+ * various permutation options.
+ */
+uint8_t *get_sector(const struct disk *disk, unsigned int sectnr)
+{
+    const struct diskfmt *fmt = disk->fmt;
+    unsigned int sintrack, track, sector;
+
+    sectnr  += fmt->dstart;
+    sintrack = sectnr % fmt->s;
+    track    = sectnr / fmt->s;
+
+    if (fmt->chflip) {
+	unsigned int head     = track % fmt->h;
+	unsigned int cyl      = track / fmt->h;
+
+	track = cyl + head * fmt->c;
+    }
+
+    sector = (track * fmt->s) + ((sintrack * fmt->il + fmt->iloffs) % fmt->s);
+    return disk->image + (sector << 8);
+}
+
+/* Update data pointers after a change in fmt */
+void disk_update_ptrs(struct disk *disk)
+{
+    size_t metasize;
+    const struct diskfmt *fmt = disk->fmt;
+
+    if (!fmt)
+	return;
+
+    /* The MFD bitmap is the system sector */
+    disk->mfd.disk     = disk;
+    disk->mfd.bitmap  = disk->bitmap = get_sector(disk, fmt->syssec);
+    disk->mfd.dirsec  = fmt->dirsec[0];
+    disk->mfd.headsec = 0;
+
+    /* Per-sector metadata available to programs */
+    metasize = fmt->sectors * sizeof(struct sectmeta);
+    disk->meta = xrealloc(disk->meta, metasize);
+    memset(disk->meta, 0, metasize);
+}
+
+struct disk *allocate_disk(const struct diskfmt *fmt)
 {
     struct disk *disk = xzalloc(sizeof(struct disk));
-    size_t size = fmt->sectors << 8;
-    unsigned int i, starter;
-    int secperclust = 1 << fmt->cluster_shift;
-    unsigned char *p;
+    size_t size = (fmt ? fmt->sectors : MAX_SECTORS) << 8;
 
     disk->fmt = fmt;
     disk->image = xmalloc(size);
-    disk->bitmap = disk->image + (fmt->syssec << 8);
-    disk->mfd.disk = disk;
-    disk->mfd.bitmap = disk->bitmap;
-    disk->mfd.dirsec = disk->image + (fmt->dirsec[0] << 8);
-    disk->mfd.block = 0;        /* This is the MFD */
 
-    /* Per-sector metadata available to programs */
-    disk->meta = xzalloc(fmt->sectors * sizeof(struct sectmeta));
+    /* Fill with FF mostly in case of a truncated disk image */
+    memset(disk->image, 0xff, size);
 
-    /* Post-formatting content? */
-    memset(disk->image, filler, size);
-
-    /* Create empty bitmap */
-    memset(disk->bitmap, 0, 256);
-    for (i = fmt->sectors >> fmt->cluster_shift; i < 239 * 8; i++)
-        mark_used(disk, i);     /* Mark nonexistent clusters busy */
-
-    /* 239..254 is the MFD bitmap */
-    memset(&disk->bitmap[239], 0x01, fmt->dirsecs);
-
-    /* Mark all the system sectors used */
-    starter = ((fmt->dirsec[0] > fmt->dirsec[1])
-	       ? fmt->dirsec[0] : fmt->dirsec[1]) + fmt->dirsecs;
-    starter = (starter + secperclust - 1) >> fmt->cluster_shift;
-    for (i = 0; i < starter; i++)
-        mark_used(disk, i);
-
-    /* Copy bitmap to backup empty bitmap (= bad block map) */
-    memcpy(disk->bitmap + 256, disk->bitmap, 256);
-
-    /*
-     * UFD-DOS DOSGEN writes the cluster shift to the last byte in the
-     * *empty* bitmap only.
-     */
-    disk->bitmap[0x1ff] = fmt->cluster_shift;
-
-    /* Create MFD directory sectors */
-    p = disk->mfd.dirsec;
-    for (i = 0; i < fmt->dirsecs; i++) {
-      memset(p, 0x00, 16);	/* Reserved entry */
-      memset(p + 16, 0xff, 256-16);
-      p += 256;
-    }
-
+    disk_update_ptrs(disk);
     return disk;
 }
 
