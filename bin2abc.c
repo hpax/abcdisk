@@ -410,20 +410,17 @@ int main(int argc, char *argv[])
             }
         } else {
             /* Not an option, input file */
-            int end;
-
 	    if (patch_mode) {
 		patch_chain(optstr, chain);
 	    } else {
 		/* Read input file */
-		if (ihex) {
+		int end;
+
+		if (ihex)
 		    end = readihex(optstr, data, isset, &entrypt);
-		} else {
+		else
 		    end = read_binary(optstr, lastaddr, data, isset);
-		    if (entrypt < 0 && end >= 0 && end != lastaddr)
-			entrypt = lastaddr;
-		}
-		if (end >= 0)
+		if (end > lastaddr)
 		    lastaddr = end;
 	    }
         }
@@ -448,16 +445,19 @@ int main(int argc, char *argv[])
 	usage();
     }
 
+    if (entrypt < firstaddr)
+	entrypt = firstaddr;
+
     /* Add a zero-filled section after the last data */
     if (bss) {
         uint8_t *dp = data + lastaddr;
         bool *ip = isset + lastaddr;
 
+        lastaddr += bss;
+
         memset(dp, 0, bss);
         while (bss--)
             *ip++ = true;
-
-        lastaddr += bss;
     }
 
     out = open_file(outputfile, "wb");

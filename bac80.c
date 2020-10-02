@@ -28,6 +28,8 @@ static void writeblock(struct basic_block *blk, bool final)
     if (!bytes && !final)
         return;
 
+    assert(bytes < BLKSIZE);
+
     blk->data[bytes++] = final;
     memset(blk->data + bytes, 0, BLKSIZE - bytes);
     fwrite(blk->data, 1, BLKSIZE, blk->out);
@@ -59,14 +61,14 @@ static void closestring(struct basic_block *blk)
  * merged into common strings and strings can be broken up between
  * blocks.
  */
-static void stringdata(struct basic_block *blk, const uint8_t * data, int len)
+static void stringdata(struct basic_block *blk, const uint8_t *data, int len)
 {
     while (len) {
         int copylen;
         uint8_t *p = blk->data + blk->bytes;
 
         if (!blk->stringptr) {
-	  if (blk->bytes >= BLKFREE - (STRHDR+STREND)) {
+	    if (blk->bytes >= BLKFREE - (STRHDR+STREND)) {
                 /* Not enough space for any string */
                 writeblock(blk, false);
                 continue;
@@ -96,6 +98,7 @@ static void stringdata(struct basic_block *blk, const uint8_t * data, int len)
         p[0] += copylen;
         p[5] += copylen;
 
+	data += copylen;
         blk->bytes += copylen;
         len -= copylen;
     }
