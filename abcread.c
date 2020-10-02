@@ -59,6 +59,7 @@ extract_dir_sector(struct pathinfo *path, struct directory *dir,
 	struct directory ufd;
 	FILE *f = NULL;
 	enum sectflags whatami;
+	bool check_sector;
 
 	path->dirpath_len = dirpath_len;
 
@@ -93,16 +94,24 @@ extract_dir_sector(struct pathinfo *path, struct directory *dir,
 	path->dirpath_len +=
 	    unmangle_filename(path->dirpath + path->dirpath_len, entry + 4);
 
+	is_ufd = !memcmp(entry + 12, "Ufd", 3);
+
 	if (hsect >= disk->fmt->sectors) {
 	    fprintf(stderr,
-		    "%s:%s: header sector out of range %d/%d (dir %d:%d)\n",
+		    "%s:%s: header sector out of range %u/%u (dir %d:%d)\n",
 		    path->infile, path->abcpath,
 		    hsect, disk->fmt->sectors, sectnr, i);
 	    err++;
 	    continue;
 	} else if (disk->meta[hsect].flags &&
-		   disk->meta[hsect].flags != SF_SEEN_HDR) {
-	    fprintf(stderr, "%s:%s: header sector already visited as %s: %d/%d (dir %d:%d)\n",
+		   (!is_ufd && disk->meta[hsect].flags != SF_SEEN_HDR)) {
+	    /*
+	     * Note: a file header can be seen more than once, because
+	     * some disks actually use something like "hard links"
+	     * (shared data). Don't allow this for UFDs, or we could
+	     * end up recursing indefinitely...
+	     */
+	    fprintf(stderr, "%s:%s: header sector already visited as %s: %u/%u (dir %d:%d)\n",
 		    path->infile, path->abcpath,
 		    seen[disk->meta[hsect].flags],
 		    hsect, disk->fmt->sectors, sectnr, i);
@@ -111,7 +120,6 @@ extract_dir_sector(struct pathinfo *path, struct directory *dir,
 	}
 	disk->meta[hsect].flags = SF_SEEN_HDR;
 
-	is_ufd = !memcmp(entry + 12, "Ufd", 3);
 	if (is_ufd) {
 	    if (path->outdir)
 		make_dir(path->dirpath);
@@ -120,6 +128,7 @@ extract_dir_sector(struct pathinfo *path, struct directory *dir,
 	    memset(&ufd, 0, sizeof ufd);
 	    ufd.disk = disk;
 	    ufd.headsec = hsect;
+	    ufd.dirsec = hsect + 2;
 	    len = 18;		/* Header+bitmap+16 directory sectors, max */
 	    if (!path->outdir) {
 		/* Directory listing, print directories before their content */
@@ -130,12 +139,13 @@ extract_dir_sector(struct pathinfo *path, struct directory *dir,
 	}
 
         /* Skip the header block for a file, header block and bitmap for UFD */
-	nsec = 0;
         skip = 1;
         cleft = 0;
         dsect = -1;
 	sector = NULL;
         header += 4;
+	nsec = 1;
+	check_sector = true;
 
         while (len--) {
             if (cleft) {
@@ -162,42 +172,62 @@ extract_dir_sector(struct pathinfo *path, struct directory *dir,
 		continue;
 	    }
 
-	    nsec++;
-
 	    whatami = is_ufd ? SF_SEEN_UFD : SF_SEEN_FILE;
 	    if (dsect >= disk->fmt->sectors) {
 		fprintf(stderr,
-			"%s:%s: %s sector out of range %d/%d (dir %d:%d hdr %d)\n",
+			"%s:%s: %s sector out of range %u/%u (dir %d:%d hdr %u)\n",
 			path->infile, path->abcpath,
 			is_ufd ? "ufd" : "file",
 			dsect, disk->fmt->sectors, sectnr, i, hsect);
 		err++;
-		continue;
+		break;
 	    } else if (disk->meta[dsect].flags &&
 		       (whatami == SF_SEEN_UFD ||
 			disk->meta[dsect].flags != whatami)) {
 		fprintf(stderr,
-			"%s:%s: %s sector already visited as %s: %d/%d (dir %d:%d hdr %d)\n",
+			"%s:%s: %s sector already visited as %s: %u/%u (dir %d:%d hdr %u)\n",
 			path->infile, path->abcpath,
 			is_ufd ? "ufd" : "file",
 			seen[disk->meta[dsect].flags],
 			dsect, disk->fmt->sectors, sectnr, i, hsect);
 		err++;
-		continue;
+		break;
 	    }
 	    disk->meta[dsect].flags = whatami;
 
 	    sector = get_sector(disk, dsect);
 
+	    if (check_sector) {
+		unsigned int sect_seq = sector[1] + (sector[2] << 8);
+		if (sector[0] != (i << 4) + sectindex) {
+		    fprintf(stderr, "%s:%s%s: bad ID in prefix (sec %u #%u dir %d:%d hdr %u prefix %02x)\n",
+			    path->infile, path->abcpath,
+			    is_ufd ? " (ufd)" : "",
+			    dsect, nsec, sectnr, i, hsect, sector[0]);
+		} else if (sect_seq != nsec) {
+		    fprintf(stderr, "%s:%s%s: bad sequence number %u (sec %u #%u dir %d:%d hdr %u)\n",
+			    path->infile, path->abcpath,
+			    is_ufd ? " (ufd)" : "", sect_seq,
+			    dsect, nsec, sectnr, i, hsect);
+		}
+	    }
+
 	    if (is_ufd) {
 		if (!ufd.bitmap) {
 		    ufd.bitmap = sector + 239;
+		    /*
+		     * The actual UFD sectors don't have the normal
+		     * 3-byte prefix
+		     */
+		    check_sector = false;
 		} else {
 		    err += extract_dir_sector(path, &ufd, dsect, nsec-2);
 		}
             } else if (f) {
 		fwrite(sector + 3, 1, 253, f);
             }
+
+	    nsec++;
 	}
 
 	if (f) {
