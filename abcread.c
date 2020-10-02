@@ -255,7 +255,7 @@ static void usage(void)
     fprintf(stderr, "Usage: %s format|auto diskimage [outdir]\n", program);
     fprintf(stderr, "       if outdir is omitted, show directory listing\n");
     show_formats(stderr);
-    exit(1);
+    exit(64);			/* EX_USAGE */
 }
 
 static bool valid_format(struct disk *disk, struct diskfmt *fmt)
@@ -448,6 +448,7 @@ int main(int argc, char *argv[])
     const char *format, *infile, *outdir;
     struct pathinfo path;
     size_t outdir_len;
+    int err = 0;
 
     setlocale(LC_ALL, "");
 
@@ -463,7 +464,7 @@ int main(int argc, char *argv[])
     f = !strcmp(infile, "-") ? stdin : fopen(infile, "rb");
     if (!f) {
        perror(infile);
-       exit(1);
+       exit(65);		/* EX_NOINPUT */
     }
 
     if (!strcmp(format, "auto") || !format[0]) {
@@ -487,14 +488,14 @@ int main(int argc, char *argv[])
 	fmt = guess_format(disk);
 	if (!fmt) {
 	    fprintf(stderr, "%s: unable to guess disk format (corrupt?)\n", infile);
-	    exit(1);
+	    exit(76);		/* EX_PROTOCOL */
 	}
     }
 
     /* If the target directory doesn't exist, try to create it */
     if (outdir && make_dir(outdir) && errno != EEXIST) {
 	perror(outdir);
-	exit(1);
+	exit(73);		/* EX_CANTCREAT */
     }
 
     memset(&path, 0, sizeof path);
@@ -525,10 +526,10 @@ int main(int argc, char *argv[])
     disk->mfd.headsec = 0;	/* MFDs don't have file headers */
 
     for (i = 0; i < disk->fmt->dirsecs; i++) {
-	extract_dir_sector(&path, &disk->mfd, disk->fmt->dirsec[0]+i, i);
+	err += extract_dir_sector(&path, &disk->mfd, disk->fmt->dirsec[0]+i, i);
     }
     free_disk(disk);
     free(path.dirpath);
 
-    return 0;
+    return err ? 64 : 0;	/* EX_DATAERR */
 }
