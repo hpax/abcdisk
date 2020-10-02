@@ -3,8 +3,7 @@
 	defc END=00C9h		; END routine in BASIC ROM
 	defc RLINEo=0D71h	; Run line in BASIC ROM (11273)
 	defc RLINEn=0D6Fh	; Run line in BASIC ROM (9913)
-	defc XCHAINo=0D40h	; CHAIN to string expression on stack
-	defc XCHAINn=0D3Eh
+	defc CHAINPTR=0E64h	; Pointer to CHAIN
 	defc BOFA=65052
 	defc EOFA=65054
 	defc ONERR=65076	; Target for ON ERROR GOTO
