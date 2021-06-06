@@ -59,9 +59,10 @@ write_buffer(FILE * out, const uint8_t * buf, int buf_len, int buf_address,
     *spaceinrecord_ptr = spaceinrecord;
 }
 
-int writeabs(FILE * out, uint8_t * data, const bool * isset,
-             int origin, int entrypoint)
+int writeabs(FILE *out, struct bindata *in)
 {
+    const uint8_t *data;
+    const bool *isset;
     int spaceinrecord = 253;
     int nextaddr = 0;
     int addr;
@@ -69,11 +70,13 @@ int writeabs(FILE * out, uint8_t * data, const bool * isset,
     int buf_address = 0;
     int buf_len = 0;
 
-    if (have_relocs)
-	apply_relocs(data, origin);
+    apply_relocs(in);
+
+    data = in->data;
+    isset = in->isset;
 
     for (addr = 0; addr < MAX_ADDR; addr++) {
-        if (isset[addr]) {
+	if (isset[addr]) {
             bool newheader = false;
 
             if (buf_len) {
@@ -111,7 +114,7 @@ int writeabs(FILE * out, uint8_t * data, const bool * isset,
         write_buffer(out, buf, buf_len, buf_address, &spaceinrecord);
 
     /* Write entry point */
-    write_buffer(out, NULL, 0, entrypoint, &spaceinrecord);
+    write_buffer(out, NULL, 0, in->entrypoint, &spaceinrecord);
 
     /* Pad to end of record */
     while (spaceinrecord--)

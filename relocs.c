@@ -1,43 +1,49 @@
 #include "compiler.h"
 #include "bin2abc.h"
 
-static uint16_t relocs[MAX_ADDR];
-static int nrelocs;
-
 /*
- * This flag is set if we have *any* relocations set or pushed,
- * including if we have read a null file!
+ * Make sure we have a relocation buffer; also marks the output as relocatable
  */
-bool have_relocs;
+static void do_make_relocatable(struct bindata *in)
+{
+    if (likely(in->relocs))
+	return;
+
+    in->relocs = calloc(MAX_ADDR+1, sizeof(uint16_t));
+    in->nrelocs = 0;
+}
 
 /*
  * Load a file of relocations
  */
-void read_reloc_file(const char *filename)
+void read_reloc_file(struct bindata *in, const char *filename)
 {
-    size_t n;
+    size_t n, i;
 
-    have_relocs = true;
+    do_make_relocatable(in);
 
-    n = read_file(relocs + nrelocs, 2 * (MAX_ADDR - nrelocs), filename);
+    n = read_file(in->relocs + in->nrelocs, 2 * (MAX_ADDR - in->nrelocs),
+		  filename);
     n >>= 1;
 
 #ifdef WORDS_LITTLEENDIAN
-    nrelocs += n;
+    (void)i;			/* Already loaded */
 #else
-    while (n--) {
-        relocs[nrelocs] = letohs(relocs[nrelocs]);
-        nrelocs++;
+    /* Host byte order */
+    for (i = 0; i < n; i++) {
+        in->relocs[in->nrelocs + i] = letohs(in->relocs[in->nrelocs + i]);
     }
 #endif
+    in->nrelocs += n;
 }
 
 /*
  * Push additional relocations onto the list
  */
-void push_reloc(uint16_t r)
+void push_reloc(struct bindata *in, uint16_t r)
 {
-    relocs[nrelocs++] = r;
+    do_make_relocatable(in);
+    in->relocs[in->nrelocs++] = r;
 }
 
 /*
@@ -61,7 +67,7 @@ static int sort_addrs(const void *p1, const void *p2)
     return a1 - a2;
 }
 
-int pack_relocs(uint8_t ** out, int delta, bool adjust)
+int pack_relocs(struct bindata *in, int delta, bool adjust)
 {
     uint8_t *p, *rbuf;
     const uint16_t *rp;
@@ -69,13 +75,17 @@ int pack_relocs(uint8_t ** out, int delta, bool adjust)
     unsigned int rd;
     int last;
     int len;
+    int nrelocs = in->nrelocs;
 
     sort_base = -delta;
-    qsort(relocs, nrelocs, sizeof *relocs, sort_addrs);
+    qsort(in->relocs, nrelocs, sizeof *(in->relocs), sort_addrs);
 
-    p = rbuf = (uint8_t *) relocs + 1;  /* +1 in case we need adjust */
+    /* +2 bytes for end marker and possibly adjustment */
+    in->packed_relocs = calloc(nrelocs+1, 2);
 
-    rp = relocs;
+    p = rbuf = in->packed_relocs + 1;  /* +1 in case we need adjust */
+
+    rp = in->relocs;
     r0 = *rp + delta;		/* Save the first relocation */
 
     last = 0;
@@ -118,24 +128,27 @@ int pack_relocs(uint8_t ** out, int delta, bool adjust)
         }
     }
 
-    *out = rbuf;
-    return len;
+    /* XXX: this loses the buffer for free(). */
+    in->packed_relocs = rbuf;
+    return in->packed_relocs_len = len;
 }
 
 /*
  * Apply relocations; this is the only option when dealing with
  * absolute file formats like .abs.
  */
-void apply_relocs(uint8_t *data, uint16_t origin)
+void apply_relocs(struct bindata *in)
 {
-    const uint16_t *rp;
+    int origin = in->origin;
+    uint8_t *data = in->data;
+    const uint16_t *rp = in->relocs;
     int i;
 
-    data += origin;
+    if (!rp)
+	return;
 
-    rp = relocs;
-    for (i = 0; i < nrelocs; i++) {
-	uint16_t r = *rp++;
+    for (i = 0; i < in->nrelocs; i++) {
+	uint16_t r = *rp++ + origin;
 
 	set16(data+r, get16(data+r) + origin);
     }

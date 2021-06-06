@@ -3,17 +3,20 @@
 
 #define MAXLINE 79
 
-int writebas(FILE * out, uint8_t * data, const bool * isset,
-             int origin, int entrypoint, int firstline,
-	     bool subroutine, const char *chain)
+int writebas(FILE *out, struct bindata *in)
 {
+    const uint8_t *data;
+    const bool *isset;
     int nextaddr = 0;
     int addr;
     char buf[MAXLINE+1];
     int buf_len = 0;
+    int line = in->firstline;
 
-    if (have_relocs)
-	apply_relocs(data, origin);
+    apply_relocs(in);
+
+    data = in->data;
+    isset = in->isset;
 
     for (addr = 0; addr < MAX_ADDR; addr++) {
         if (isset[addr]) {
@@ -27,7 +30,7 @@ int writebas(FILE * out, uint8_t * data, const bool * isset,
 
 	    if (!buf_len) {
 		buf_len = snprintf(buf, sizeof buf, "%d POKE %d%%",
-				   firstline++, addr);
+				   line++, addr);
 	    }
 
 	    buf_len += snprintf(buf + buf_len, sizeof buf - buf_len,
@@ -41,22 +44,27 @@ int writebas(FILE * out, uint8_t * data, const bool * isset,
 	fwrite(buf, 1, buf_len, out);
     }
 
-    if (subroutine) {
-	fprintf(out, "%d RETURN\n", firstline++);
+    if (in->subroutine) {
+	fprintf(out, "%d RETURN\n", line++);
     } else {
-	if (entrypoint >= 0)
-	    fprintf(out, "%d Z%%=CALL(%d%%)\n", firstline++, entrypoint);
+	if (in->entrypoint >= 0)
+	    fprintf(out, "%d Z%%=CALL(%d%%)\n", line++, in->entrypoint);
 
-	if (chain[0] == ':') {
-	    fprintf(out, "%d END\n", firstline++);
-	} else if (!chain[0]) {
+	switch (in->chain[0]) {
+	case ':':
+	    fprintf(out, "%d END\n", line++);
+	    break;
+	case '\0':
+	case ' ':
 	    /* Make it work on both ABC80 and 800 */
-	    fprintf(out, "%d ON ERROR GOTO %d\n", firstline, firstline+2);
-	    fprintf(out, "%d CHAIN \"NUL:\"\n", firstline+1);
-	    fprintf(out, "%d CHAIN \"\"\n", firstline+2);
-	    firstline += 3;
-	} else {
-	    fprintf(out, "%d CHAIN \"%s\"\n", firstline++, chain);
+	    fprintf(out, "%d ON ERROR GOTO %d\n", line, line+2);
+	    fprintf(out, "%d CHAIN \"\"\n", line+1); /* ABC80 */
+	    fprintf(out, "%d CHAIN \"NUL:\"\n", line+2); /* ABC800 */
+	    line += 3;
+	    break;
+	default:
+	    fprintf(out, "%d CHAIN \"%s\"\n", line++, in->chain);
+	    break;
 	}
     }
 

@@ -8,10 +8,6 @@
 #include "abcdisk.h"
 #include "bin2abc.h"
 
-/* Aren't modern computers nice? */
-static uint8_t data[MAX_ADDR];
-static bool isset[MAX_ADDR];
-
 FILE *open_file(const char *filename, const char *mode)
 {
     FILE *f;
@@ -61,17 +57,17 @@ size_t read_file(void *buf, size_t buflen, const char *filename)
     return n;
 }
 
-static int read_binary(const char *filename, uint16_t offset,
-                       uint8_t * buf, bool * isset)
+static int read_binary(struct bindata *in, const char *filename,
+		       uint16_t offset)
 {
     size_t i, n;
 
-    n = read_file(buf + offset, MAX_ADDR - offset, filename);
+    n = read_file(in->data + offset, MAX_ADDR - offset, filename);
     if (!n)
         return -1;
 
     for (i = offset; i < offset + n; i++)
-        isset[i] = true;
+        in->isset[i] = true;
 
     return offset + n;
 }
@@ -217,6 +213,18 @@ static unsigned long intarg(const char *arg)
     usage();
 }
 
+/*
+ * If filename is non-NULL return filename, otherwise either
+ * no_chain or "" depending on "driver"
+ */
+static const char *chainfile(const char *filename, bool driver)
+{
+    if (filename)
+	return filename;
+
+    return driver ? "" : no_chain;
+}
+
 static no_return help(void)
 {
     printf("abcdisk %s\n", VERSION);
@@ -259,22 +267,29 @@ int main(int argc, char *argv[])
     bool ihex = false;
     char **option, *optstr, optchr;
     enum output output = OUT_BAC80;
-    int entrypt = -1;
     int bss = 0;
-    bool driver = false;
     const char *outputfile = NULL;
-    const char *chain = no_chain;
     bool patch_mode = false;
     FILE *out;
-    int firstline = 1;
-    bool subroutine = false;
-    int firstaddr, i;
-    int lastaddr = 0;
+    int nextloadaddr;
+    int firstaddr, lastaddr, i;
     int err = 0;
+    struct bindata *in;
 
     program_name = argv[0];
-
     (void)argc;
+
+    in = calloc(sizeof *in, 1);
+    in->entrypoint = -1;
+    in->firstline = 1;
+    in->subroutine = false;
+    in->driver = false;
+    in->origin = -1;
+    nextloadaddr = 0;
+
+    /* Aren't modern computers nice? */
+    in->data = calloc(MAX_ADDR, 1);
+    in->isset = calloc(MAX_ADDR, sizeof(bool));
 
     option = &argv[1];
     while ((optstr = *option++) != NULL) {
@@ -293,7 +308,7 @@ int main(int argc, char *argv[])
 		} else if (!strcmp(optstr, "bas")) {
 		    output = OUT_BAS;
                 } else if (!strcmp(optstr, "reloc")) {
-		    read_reloc_file(LONG_ARG());
+		    read_reloc_file(in, LONG_ARG());
                 } else if (!strcmp(optstr, "ihex") ||
                            !strcmp(optstr, "ith") ||
                            !strcmp(optstr, "intel") || !strcmp(optstr, "hex")) {
@@ -301,36 +316,38 @@ int main(int argc, char *argv[])
                 } else if (!strcmp(optstr, "binary")) {
                     ihex = false;
                 } else if (!strcmp(optstr, "entry")) {
-                    entrypt = intarg(LONG_ARG());
+                    in->entrypoint = intarg(LONG_ARG());
                 } else if (!strcmp(optstr, "driver") ||
                            !strcmp(optstr, "no-app")) {
-                    driver = true;
+                    in->driver = true;
                 } else if (!strcmp(optstr, "app") ||
                            !strcmp(optstr, "no-driver")) {
-                    driver = false;
+                    in->driver = false;
 		} else if (!strcmp(optstr, "chain")) {
-		    chain = LONG_ARG();
+		    in->chain = LONG_ARG();
 		} else if (!strcmp(optstr, "new")) {
-		    chain = "";
+		    in->chain = "";
 		} else if (!strcmp(optstr, "no-chain") ||
 			   !strcmp(optstr, "end")) {
-		    chain = no_chain;
+		    in->chain = no_chain;
 		} else if (!strcmp(optstr, "patch")) {
 		    patch_mode = true;
                 } else if (!strcmp(optstr, "output")) {
                     outputfile = LONG_ARG();
                 } else if (!strcmp(optstr, "start") ||
                            !strcmp(optstr, "origin")) {
-                    lastaddr = intarg(LONG_ARG());
+		    nextloadaddr = intarg(LONG_ARG());
+		    if (in->origin == -1 || nextloadaddr < in->origin)
+			in->origin = nextloadaddr;
                 } else if (!strcmp(optstr, "entry") ||
                            !strcmp(optstr, "entrypoint")) {
-                    entrypt = intarg(LONG_ARG());
+                    in->entrypoint = intarg(LONG_ARG());
                 } else if (!strcmp(optstr, "bss") || !strcmp(optstr, "zero")) {
                     bss += intarg(LONG_ARG());
 		} else if (!strcmp(optstr, "firstline")) {
-		    firstline = intarg(LONG_ARG());
+		    in->firstline = intarg(LONG_ARG());
 		} else if (!strcmp(optstr, "subroutine")) {
-		    subroutine = true;
+		    in->subroutine = true;
 		} else if (!strcmp(optstr, "version")) {
 		    printf("abcdisk %s\n", VERSION);
 		    exit(0);
@@ -364,31 +381,33 @@ int main(int argc, char *argv[])
                         ihex = false;
                         break;
                     case 'r':
-                        read_reloc_file(SHORT_ARG());
+                        read_reloc_file(in, SHORT_ARG());
                         break;
                     case 'e':
-                        entrypt = intarg(SHORT_ARG());
+                        in->entrypoint = intarg(SHORT_ARG());
                         break;
                     case 's':
-                        lastaddr = intarg(SHORT_ARG());
+                        nextloadaddr = intarg(SHORT_ARG());
+			if (in->origin == -1 || nextloadaddr < in->origin)
+			    in->origin = nextloadaddr;
                         break;
                     case 'o':
                         outputfile = SHORT_ARG();
                         break;
                     case 'd':
-                        driver = true;
+                        in->driver = true;
                         break;
                     case 'D':
-                        driver = false;
+                        in->driver = false;
                         break;
 		    case 'c':
-			chain = SHORT_ARG();
+			in->chain = SHORT_ARG();
 			break;
 		    case 'n':
-			chain = "";
+			in->chain = "";
 			break;
 		    case 'C':
-			chain = no_chain;
+			in->chain = no_chain;
 			break;
 		    case 'p':
 			patch_mode = true;
@@ -411,17 +430,13 @@ int main(int argc, char *argv[])
         } else {
             /* Not an option, input file */
 	    if (patch_mode) {
-		patch_chain(optstr, chain);
+		patch_chain(optstr, chainfile(in->chain, in->driver));
 	    } else {
 		/* Read input file */
-		int end;
-
 		if (ihex)
-		    end = readihex(optstr, data, isset, &entrypt);
+		    nextloadaddr = readihex(in, optstr);
 		else
-		    end = read_binary(optstr, lastaddr, data, isset);
-		if (end > lastaddr)
-		    lastaddr = end;
+		    nextloadaddr = read_binary(in, optstr, nextloadaddr);
 	    }
         }
     }
@@ -429,11 +444,13 @@ int main(int argc, char *argv[])
     if (patch_mode)
 	return 0;
 
+    in->chain = chainfile(in->chain, in->driver);
+
     /* Find the first and last addresses in the data array */
     firstaddr = -1;
     lastaddr = -1;
     for (i = 0; i < MAX_ADDR; i++) {
-        if (isset[i]) {
+        if (in->isset[i]) {
             lastaddr = i;
             if (firstaddr < 0)
                 firstaddr = i;
@@ -445,13 +462,16 @@ int main(int argc, char *argv[])
 	usage();
     }
 
-    if (entrypt < firstaddr)
-	entrypt = firstaddr;
+    if (in->origin == -1 || firstaddr < in->origin)
+	in->origin = firstaddr;
+
+    if (in->entrypoint == -1)
+	in->entrypoint = in->origin;
 
     /* Add a zero-filled section after the last data */
     if (bss) {
-        uint8_t *dp = data + lastaddr;
-        bool *ip = isset + lastaddr;
+        uint8_t *dp = in->data + lastaddr;
+        bool *ip = in->isset + lastaddr;
 
         lastaddr += bss;
 
@@ -459,6 +479,8 @@ int main(int argc, char *argv[])
         while (bss--)
             *ip++ = true;
     }
+
+    in->datalen = lastaddr - in->origin + 1;
 
     out = open_file(outputfile, "wb");
     if (!out) {
@@ -469,22 +491,19 @@ int main(int argc, char *argv[])
 
     switch (output) {
     case OUT_BAC80:
-        err = writebac80(out, data + firstaddr, lastaddr - firstaddr + 1,
-                         firstaddr, entrypt, driver, chain);
+        err = writebac80(out, in);
         break;
 
     case OUT_BAC800:
-        err = writebac800(out, data + firstaddr, lastaddr - firstaddr + 1,
-                          firstaddr, entrypt, driver, chain);
+        err = writebac800(out, in);
         break;
 
     case OUT_ABS:
-	err = writeabs(out, data, isset, firstaddr, entrypt);
+	err = writeabs(out, in);
         break;
 
     case OUT_BAS:
-	err = writebas(out, data, isset, firstaddr, entrypt, firstline,
-		       subroutine, chain);
+	err = writebas(out, in);
 	break;
     }
 

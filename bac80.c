@@ -129,9 +129,11 @@ static void bacstmt(struct basic_block *blk, const uint8_t * data, int len)
 /*
  * BASIC statement for the original RUN with CHAIN option
  *
- * PRINT CALL(PEEK(65054%)+SWAP%(65055%)-xxxx%) ":CHAINFILE:HERE:"
+ * PRINT CALL(PEEK(65054%)+SWAP%(65055%)-xxxx%) ":CHAINFILE:HERE:"+""
  *
- * 65054 = EOFA, since we have the loader at the end
+ * 65054 = EOFA, since we have the loader at the end.
+ * The +"" forces BASIC to copy the string to the stack instead of
+ * pointing into the P-code.
  */
 static uint8_t run_prefix[] = {
     0x84, 0xc7, 0x1e, 0xfe, 0xce, 0x36, 0xc7, 0x1f,
@@ -175,11 +177,10 @@ static const uint8_t stop_stmt[] = {
 /*
  * Main routine
  */
-int writebac80(FILE * out, const uint8_t * data, int len, int origin,
-               int entrypoint, bool driver, const char *chain)
+int writebac80(FILE *out, struct bindata *in)
 {
     struct basic_block blk;
-    uint8_t *loader, *relocdata;
+    uint8_t *loader;
     int reloclen = 0;
     int loader_len;
     int loader_offset = 1;      /* 1 for the statement terminal CR */
@@ -190,22 +191,22 @@ int writebac80(FILE * out, const uint8_t * data, int len, int origin,
     blk.bytes = 1;
     blk.out = out;
 
-    if (have_relocs) {
+    if (in->relocs) {
         /* This is a relocatable binary, load it at BOFA */
         loader = bac80r_bin;
         loader_len = bac80r_SYM__end;
         loader_offset += (loader_len - bac80r_SYM__start);
 
-        if (!driver) {
+        if (!in->driver) {
             /* Application, add a restart prefix to payload */
             pfxlen = sizeof restart_prefix;
-            set16(restart_prefix + RESTART_CALL_OFFSET, entrypoint);
-            push_reloc(RESTART_CALL_OFFSET - pfxlen);
+            set16(restart_prefix + RESTART_CALL_OFFSET, in->entrypoint);
+            push_reloc(in, RESTART_CALL_OFFSET - pfxlen);
         }
         loader[bac80r_SYM_DELTA] = pfxlen;
-        set16(loader + bac80r_SYM_ENTRY, entrypoint + pfxlen);
+        set16(loader + bac80r_SYM_ENTRY, in->entrypoint + pfxlen);
 
-        reloclen = pack_relocs(&relocdata, pfxlen, false);
+        reloclen = pack_relocs(in, pfxlen, false);
         if (reloclen < 0)
             return -1;
 
@@ -216,12 +217,12 @@ int writebac80(FILE * out, const uint8_t * data, int len, int origin,
         loader_len = bac80_SYM__end;
         loader_offset += (loader_len - bac80_SYM__start);
 
-        set16(loader + bac80_SYM_ENTRY, entrypoint);
-        set16(loader + bac80_SYM_LOAD, origin);
+        set16(loader + bac80_SYM_ENTRY, in->entrypoint);
+        set16(loader + bac80_SYM_LOAD, in->origin);
     }
 
     set16(run_prefix + RUN_CALL_OFFSET, loader_offset);
-    embed_name(run_prefix + RUN_CHAIN_OFFSET, CHAIN_LEN, chain);
+    embed_name(run_prefix + RUN_CHAIN_OFFSET, CHAIN_LEN, in->chain);
 
     /* Emit the RUN call prefix */
     bacstmt(&blk, run_prefix, sizeof run_prefix);
@@ -230,12 +231,12 @@ int writebac80(FILE * out, const uint8_t * data, int len, int origin,
     stringdata(&blk, restart_prefix, pfxlen);
 
     /* Emit the actual binary data */
-    stringdata(&blk, data, len);
+    stringdata(&blk, in->data + in->origin, in->datalen);
 
     /* Emit relocation information */
-    if (have_relocs) {
+    if (in->relocs) {
         stringdata(&blk, (const uint8_t *)"\1", 1);     /* EOFA marker */
-        stringdata(&blk, relocdata, reloclen);
+        stringdata(&blk, in->packed_relocs, in->packed_relocs_len);
     }
 
     /* Emit STOP statement to indicate end of data blocks */

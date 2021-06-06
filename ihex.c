@@ -46,7 +46,7 @@ static long gethex(char **pp, uint8_t * csum, int bytes)
     return v;
 }
 
-static int parse_line(char *p, uint8_t * data, bool * isset, int *entrypt)
+static int parse_line(char *p, uint8_t *data, bool *isset, int *entrypt)
 {
     uint8_t csum;
     int databytes, type, checksum;
@@ -126,7 +126,7 @@ fail:
     return -1;
 }
 
-int readihex(const char *filename, uint8_t * data, bool * isset, int *entryp)
+int readihex(struct bindata *in, const char *filename)
 {
     char buffer[MAXLINE];
     FILE *f;
@@ -144,7 +144,7 @@ int readihex(const char *filename, uint8_t * data, bool * isset, int *entryp)
         if (buffer[0] != ':')
             continue;
 
-        err = parse_line(buffer + 1, data, isset, &entry);
+        err = parse_line(buffer + 1, in->data, in->isset, &entry);
 
         if (err == -2) {
             err = 0;            /* Not actually an error */
@@ -152,12 +152,13 @@ int readihex(const char *filename, uint8_t * data, bool * isset, int *entryp)
         } else if (err < 0) {
             fprintf(stderr, "%s: %s:%u: invalid Intel hex line format\n",
                     program_name, filename, line);
+	    break;
         }
     }
     err |= close_file(f);
 
-    if (!err && *entryp < 0)
-        *entryp = entry;
+    if (!err && in->entrypoint < 0)
+	in->entrypoint = entry;
 
     return err;
 }
