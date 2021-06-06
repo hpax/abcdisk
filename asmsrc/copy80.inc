@@ -1,9 +1,11 @@
-	;; Copy ABC80 encapsulated data into place.
-	;; This routine explicitly can do overlapping copies as
-	;; long as they are *downward*.
-	;;
-	;; DE -> target location for the data
-	;; HL -> start of BASIC encapsulated binary data blocks
+;; -*- asm -*-
+;;
+;; Copy ABC80 encapsulated data into place.
+;; This routine explicitly can do overlapping copies as
+;; long as they are *downward*.
+;;
+;; DE -> target location for the data
+;; HL -> start of BASIC encapsulated binary data blocks
 
 copy_loop:
 	ld a,(hl)		; BASIC line length

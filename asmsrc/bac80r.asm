@@ -2,46 +2,13 @@
 ;; Relocating ABC80 .bac loader loading at BOFA
 ;;
 ;; To load a device driver, move BOFA to the desired address
-;; after initialization, move EOFA to the same address as BOFA
-;; and put a 01h byte at the new EOFA (this does a NEW).
+;; after initialization, and use the CHAIN/NEW option.
 ;;
 
 	include "setup80.inc"
 
 _start:
-	pop hl			; Return address
-	pop hl			; P-code position
-	inc hl			; Skip end of integer statement
-	inc hl			; Skip string constant opcode
-	inc hl			; Skip string constant quotation mark
-	ld c,(hl)		; String length
-	inc hl
-	;; HL = string
-	;; C = string length
-	inc c	; Copy the statement trailer too for simplicity
-	inc c
-	;; Make space on the stack
-	ex de,hl
-	xor a
-	ld b,a
-	ld l,a
-	ld h,a
-	sbc hl,bc
-	add hl,sp
-	ld sp,hl		; Make space for chain string on stack
-	ex de,hl
-	push bc			; String length
-	push de			; String address
-	push bc			; Bytes occupied on the stack
-	ld a,(hl)		; First character in chain string
-	ldir
-	ld hl,END
-	cp a,':'		; Bogus name -> END, not CHAIN ""
-	jr z,gotretn
-	ld hl,(CHAINPTR)	; Pointer to the CHAIN routine
-	inc hl			; Skip RST 56h -> eval expression
-gotretn:
-	push hl			; Return address
+	include "start80.inc"
 
 	ld de,(BOFA)		; BOFA = start of data
 	push de			; Save for done
@@ -77,9 +44,9 @@ setdelta:
 	include "relocate.inc"
 
 	;; All done, jump to entry point
-	;; The stack is all set up for return to CHAIN or END
+	;; The stack is all set up for return to CHAIN, NEW or END
 done:
-	defc ENTRY=done+1
+	defc ENTRY=done+1	; relative to BOFA
 	ld bc,0
 	pop hl			; HL -> load address (= BOFA)
 	add hl,bc
