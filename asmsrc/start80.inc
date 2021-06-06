@@ -10,41 +10,19 @@
 ;;;
 
 	pop hl			; Return address
-	pop hl			; P-code position
-	inc hl			; Skip end of integer statement
-	inc hl			; Skip string constant opcode
-	inc hl			; Skip string constant quotation mark
-	ld c,(hl)		; String length
-	inc hl
+	pop de			; P-code position
+	inc de			; Skip end of integer statement
+	rst 56			; Evaluate P-code expression
+	;; This puts the chain filename address on the stack
+	pop bc			; Stack delta
+	pop hl			; Address of string
+	push hl			; Put it back...
+	push bc
+
 	ld de,END
 	ld a,(hl)		; First character in string
 	cp a,':'		; Invalid filename
 	jr z,gotretn		; Return to END
-
-	;; We want to chain...
-
-	;; HL = string
-	;; C = string length
-	inc c			; Copy the statement trailer too for simplicity
-	inc c
-
-	;; Make space on the stack
-	ex de,hl
-	xor a
-	ld b,a
-	ld l,a
-	ld h,a
-	sbc hl,bc
-	add hl,sp
-	ld sp,hl		; Make space for chain string on stack
-	ex de,hl
-
-	;; Stack frame for the CHAIN routine
-	push bc			; String length
-	push de			; String address
-	push bc			; Bytes occupied on the stack
-
-	ldir
 
 	ld de,(CHAINPTR)	; Pointer to the CHAIN routine
 	inc de			; Skip RST 56h (eval expression, already done)

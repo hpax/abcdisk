@@ -143,6 +143,7 @@ static uint8_t run_prefix[] = {
     0xcb, '"', 16,		/* String expression */
     ':', 'C', 'H', 'A', 'I', 'N', 'F', 'I',
     'L', 'E', ':', 'H', 'E', 'R', 'E', ':',
+    0xcb, '"', 0, 0xf6,		/* +"" */
     0xbb			/* End string expression */
 };
 #define RUN_CALL_OFFSET 15
