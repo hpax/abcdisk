@@ -22,6 +22,7 @@ AC_CANONICAL_HOST
 dnl Checks for programs.
 AC_USE_SYSTEM_EXTENSIONS
 AC_PROG_CC
+AC_PROG_CC_C99
 AC_PROG_LN_S
 AC_PROG_MAKE_SET
 AC_PROG_INSTALL
@@ -65,6 +66,9 @@ PA_ADD_CFLAGS([-ffast-math])
 
 dnl Can we drop unneeded libraries?
 PA_ADD_LDFLAGS([-Wl,--as-needed])
+
+dnl gcc stack protector; also needed for MinGW to build dirent.h correctly...
+PA_ADD_CFLAGS([-fstack-protector])
 
 dnl Compiler intrinsics
 PA_ADD_HEADERS(intrin.h)
