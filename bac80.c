@@ -151,7 +151,7 @@ static uint8_t run_prefix[] = {
 
 /*
  * This is the BASIC statement:
- *  1 IF CALL(yyyy%) END
+ *  1 IF CALL(yyyy%)
  * followed by an end of program marker (1 byte) (which also = END).
  *
  * This includes the BASIC statement encapsulation, since this is
@@ -160,10 +160,15 @@ static uint8_t run_prefix[] = {
  * The address yyyy% is set to the entry point via a normal relocation.
  */
 static uint8_t restart_prefix[] = {
-    0x10, 0x01, 0x00, 0x88, 0xc7,
-    0, 0,			/* CALL address goes here */
-    0xce, 0x3a, 0xba, 0x87, 0x03, 0x86, 0x8a, 0x01, 0x0d,
-    0x01			/* End of BASIC program */
+    11,				/*  0 - line len */
+    0x01, 0x00,			/*  1 - line no */
+    0x88,			/*  3 - IF */
+    0xc7, 0, 0,			/*  4 - address */
+    0xce, 0x3a,			/*  7 - CALL() */
+    0xba,			/*  8 - end integer */
+    0x87, 0x01,			/* 10 - skip one byte if false */
+    0x0d,			/* 12 - end of line */
+    0x01			/* 13 - End of BASIC program */
 };
 #define RESTART_CALL_OFFSET 5
 
