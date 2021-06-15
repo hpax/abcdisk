@@ -5,7 +5,12 @@
 ;; long as they are *downward*.
 ;;
 ;; DE -> target location for the data
-;; HL -> start of BASIC encapsulated binary data blocks
+;;
+
+	ld hl,(BOFA)
+	ld b,0
+	ld c,(hl)		; Skip the first line
+	add hl,bc
 
 copy_loop:
 	ld a,(hl)		; BASIC line length
@@ -13,7 +18,7 @@ copy_loop:
 	jr c,copy_done		; END/STOP is shorter than any data line
 
 	; Skip length byte + line number (2 bytes) + string opcode (3 bytes)
-	ld bc,6
+	ld c,6
 	add hl,bc		; Skip header
 
 	; Copy payload data

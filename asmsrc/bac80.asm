@@ -7,10 +7,6 @@
 _start:
 	include "start80.inc"
 
-	ld hl,(BOFA)
-	ld c,(hl)		; BC <- length of BASIC prefix (B = 0 here)
-	add hl,bc
-
 set_load_addr:
 	defc LOAD=set_load_addr+1
 	ld de,0			; Load address
