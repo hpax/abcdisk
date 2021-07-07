@@ -62,7 +62,8 @@ asmsrc/%.$(O): asmsrc/%.c asmsrc/%.h
 %.$(O): %.c $(HDRS)
 	$(CC) $(CFLAGS) -c -o $@ $<
 
-abcwrite$(X): abcwrite.$(O) mangle.$(O) util.$(O) formats.$(O) clib/dirent.$(O)
+abcwrite$(X): abcwrite.$(O) mangle.$(O) util.$(O) formats.$(O) \
+		abcfile.$(O) clib/dirent.$(O)
 	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
 
 abcread$(X): abcread.$(O) unmangle.$(O) util.$(O) formats.$(O)
@@ -82,7 +83,7 @@ bac80.$(O): asmsrc/bac80.h asmsrc/bac80r.h
 bac800.$(O): asmsrc/bac800.h asmsrc/bac800d.h
 
 bin2abc$(X): bin2abc.$(O) ihex.$(O) abs.$(O) bas.$(O) relocs.$(O) \
-	     bac80.$(O) bac800.$(O) mangle.$(O) $(ASMO)
+		bac80.$(O) bac800.$(O) mangle.$(O) $(ASMO)
 	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
 
 clean:

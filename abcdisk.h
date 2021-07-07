@@ -60,6 +60,8 @@ allocate_disk(const struct diskfmt *fmt);
 void free_disk(struct disk *);
 void disk_update_ptrs(struct disk *);
 
+unsigned char *make_abcfile(const char *filename, int *sizep);
+
 extern const char *program;
 void * safe_malloc(1) xmalloc(size_t);
 void * safe_malloc(1) xzalloc(size_t);
