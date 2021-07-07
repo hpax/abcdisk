@@ -2,8 +2,6 @@
  * Decode ABC80 cassette files
  *
  * Uses libsndfile to parse the input file format.
- *
- * sox muzak.wav --endian little -c 1 -s muzak.raw
  */
 
 #include "abcdisk.h"
