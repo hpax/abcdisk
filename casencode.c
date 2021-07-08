@@ -34,6 +34,7 @@ struct cas_block {
     uint8_t data[253];          /* Actual data */
     uint8_t etx;                /* 0x03 */
     uint8_t csum[2];            /* Checksum */
+    uint8_t leadout[1];		/* 0x00 */
 };
 
 /* Cassette block + metadata */
