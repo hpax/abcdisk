@@ -513,7 +513,7 @@ static int process_input_file(SNDFILE *sf, SF_INFO *sfinfo, char *filename,
     return 0;
 }
 
-void close_output(SNDFILE *sf, SF_INFO *sfinfo)
+static void close_output(SNDFILE *sf, SF_INFO *sfinfo)
 {
     if (sfinfo->format) {
 	sf_close(sf);
