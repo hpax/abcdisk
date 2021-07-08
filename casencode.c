@@ -13,6 +13,9 @@
 #define CAS_BAUDRATE_ABC80	700
 #define CAS_BAUDRATE_ABC800	2400
 
+#define MAX_CHANNELS		32 /* Need to put a limit somewhere... */
+static double fbuf[MAX_CHANNELS];  /* Single sample frame buffer */
+
 /*
  * Cassette I/O
  */
@@ -356,7 +359,6 @@ static FILE *open_input(char *filename, unsigned char mangled[12])
 static int write_sample(SNDFILE *sf, SF_INFO *sfinfo, int64_t mdata)
 {
     int channels = sfinfo->channels;
-    double fbuf[channels];
     int c;
     double fdata;
 
@@ -456,7 +458,6 @@ static void set_title(SNDFILE *sf, struct cas_block_info *cbi)
 
 static int insert_silence(SNDFILE *sf, SF_INFO *sfinfo, int sec)
 {
-    double fbuf[sfinfo->channels];
     int i, samples;
 
     for (i = 0; i < sfinfo->channels; i++)
@@ -590,6 +591,12 @@ int main(int argc, char *argv[])
 	exit(1);
     }
 
+    if (sfinfo.channels < 1 || sfinfo.channels > MAX_CHANNELS) {
+	fprintf(stderr, "%s: %s: invalid number of channels: %d\n",
+		_progname, is_stdio(outputfile) ? "stdout" : outputfile,
+		sfinfo.channels);
+	exit(1);
+    }
     if (sfinfo.samplerate < (int)(4*baudrate)) {
 	fprintf(stderr, "%s: %s: sample rate %d too low for baud rate %u\n",
 		_progname, is_stdio(outputfile) ? "stdout" : outputfile,
