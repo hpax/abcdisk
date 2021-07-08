@@ -9,9 +9,8 @@
 #include <math.h>
 #include <ctype.h>
 
-#define CAS_SPEED_FUDGE		(1500000*0x24/(16*2400))
-#define CAS_BAUDRATE_ABC80	700
-#define CAS_BAUDRATE_ABC800	2400
+#define CAS_BAUDRATE_ABC80	720
+#define CAS_BAUDRATE_ABC800	2600
 
 #define MAX_CHANNELS		32 /* Need to put a limit somewhere... */
 static double fbuf[MAX_CHANNELS];  /* Single sample frame buffer */
@@ -213,13 +212,15 @@ static int getformatarg(char ***argp)
 static unsigned int fudge_baudrate(unsigned int *baudrate)
 {
     const double freal = 1500000.0/16.0;
-    const double fcalc = 1579200.0/17.0;
-    const double ffudg = -46.0/17.0;
+    const double fcalc = freal;
+    const double ffudg = 0.0;
+    // const double ffudg = -46.0/17.0;
+    // const double fcalc = 1579200.0/17.0;
+    // const double ffudg = -46.0/17.0;
     unsigned int divisor;
 
     divisor = round(fcalc/(*baudrate) + ffudg);
     *baudrate = round(freal/divisor);
-    fprintf(stderr, "Fudged baudrate: %u divisor: %u\n", *baudrate, divisor);
     return divisor == 130 ? 0 : divisor-1;
 }
 
