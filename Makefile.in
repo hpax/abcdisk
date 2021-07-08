@@ -78,6 +78,9 @@ deinter$(X): deinter.$(O) util.$(O)
 casdecode$(X): casdecode.$(O) unmangle.$(O)
 	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
 
+casencode$(X): casencode.$(O) mangle.$(O) unmangle.$(O) abcfile.$(O) util.$(O)
+	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
+
 bac80.$(O): asmsrc/bac80.h asmsrc/bac80r.h
 
 bac800.$(O): asmsrc/bac800.h asmsrc/bac800d.h

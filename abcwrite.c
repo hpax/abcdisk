@@ -173,7 +173,7 @@ static int copy_file(struct directory *dir, const char *filename)
     unsigned char *data;
     unsigned int header;
 
-    data = make_abcfile(filename, &size);
+    data = make_abcfile(fopen(filename, "rb"), &size);
 
     mangle_name(mangled_name, filename);
 

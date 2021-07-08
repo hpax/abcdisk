@@ -26,6 +26,7 @@ abcwrite
 deinter
 ithabs
 casdecode
+casencode
 bin2abc
 /autoconf/aclocal.m4
 /autoconf/helpers

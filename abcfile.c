@@ -12,9 +12,8 @@
  * 253 bytes of data.)
  */
 
-unsigned char *make_abcfile(const char *filename, int *sizep)
+unsigned char *make_abcfile(FILE *f, int *sizep)
 {
-    FILE *f = fopen(filename, "rb");
     unsigned char buffer[256];
     int i, n;
     int size = 0;

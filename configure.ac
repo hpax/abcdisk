@@ -118,7 +118,7 @@ AS_IF([test x"$with_libsndfile" != xno],
   done
  ])
 AC_SEARCH_LIBS(sf_readf_double, [sndfile sndfile-1],
- [EXTRA_PROGS='casdecode'])
+ [EXTRA_PROGS='casdecode casencode'])
 ])
 AC_SUBST(EXTRA_PROGS)
 
