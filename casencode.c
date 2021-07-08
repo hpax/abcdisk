@@ -9,10 +9,6 @@
 #include <math.h>
 #include <ctype.h>
 
-#define CAS_SPEED_FUDGE		(1500000*0x24/(16*2400))
-#define CAS_BAUDRATE_ABC80	700
-#define CAS_BAUDRATE_ABC800	2400
-
 #define MAX_CHANNELS		32 /* Need to put a limit somewhere... */
 static double fbuf[MAX_CHANNELS];  /* Single sample frame buffer */
 
@@ -212,15 +208,11 @@ static int getformatarg(char ***argp)
  */
 static unsigned int fudge_baudrate(unsigned int *baudrate)
 {
-    const double freal = 1500000.0/16.0;
-    const double fcalc = 1579200.0/17.0;
-    const double ffudg = -46.0/17.0;
-    unsigned int divisor;
+	unsigned int divisor;
 
-    divisor = round(fcalc/(*baudrate) + ffudg);
-    *baudrate = round(freal/divisor);
-    fprintf(stderr, "Fudged baudrate: %u divisor: %u\n", *baudrate, divisor);
-    return divisor == 130 ? 0 : divisor-1;
+	divisor = DIV_ROUND(CAS_SIO_CLOCK, *baudrate);
+	*baudrate = DIV_ROUND(CAS_SIO_CLOCK, divisor);
+	return divisor == CAS_DIVISOR_ABC80 ? 0 : divisor;
 }
 
 static void cas_format_block(struct cas_block_info *cbi)
@@ -357,7 +349,8 @@ static FILE *open_input(char *filename, unsigned char mangled[12])
     return f;
 }
 
-static int write_sample(SNDFILE *sf, SF_INFO *sfinfo, int64_t mdata)
+static int write_samples(SNDFILE *sf, SF_INFO *sfinfo, int64_t mdata,
+			 unsigned int count)
 {
     int channels = sfinfo->channels;
     int c;
@@ -370,7 +363,11 @@ static int write_sample(SNDFILE *sf, SF_INFO *sfinfo, int64_t mdata)
     for (c = 0; c < channels; c++)
 	fbuf[c] = fdata;
 
-    return sf_writef_double(sf, fbuf, 1);
+    while (count--)
+	if (sf_writef_double(sf, fbuf, 1) != 1)
+	    return -1;
+
+    return 0;
 }
 
 /* Encode a block with FM modulation */
@@ -396,26 +393,20 @@ static int modulate(SNDFILE *sf, SF_INFO *sfinfo, struct cas_block_info *cbi)
 
 	    for (h = 1; h >= 0; h--) {
 		int old_parity = cbi->ms.parity;
-		uint64_t mpos = cbi->ms.fraction;
-		uint64_t mlen = sle + mpos;
+		uint32_t fraction = cbi->ms.fraction;
+		uint32_t samples  = (sle + fraction) >> 32;
 		int new_parity = (h | bit) ? -old_parity : old_parity;
+		int64_t mdata;
 
-		while (mlen >> 32) {
-		    int64_t mdata;
-		    uint32_t fraction = (uint32_t)mpos;
+		mdata = old_parity * (int64_t)fraction +
+		  new_parity * (((int64_t)1 << 32) - fraction);
+		write_samples(sf, sfinfo, mdata, 1);
 
-		    mdata = old_parity * (int64_t)fraction +
-			new_parity * (((int64_t)1 << 32) - fraction);
+		mdata = (int64_t)new_parity << 32;
+		write_samples(sf, sfinfo, mdata, samples-1);
 
-		    write_sample(sf, sfinfo, mdata);
-
-		    mpos += (uint64_t)1 << 32;
-		    mlen -= (uint64_t)1 << 32;
-		    old_parity = new_parity;
-		}
-
-		cbi->ms.parity = new_parity;
-		cbi->ms.fraction = (uint32_t)mpos;
+		cbi->ms.parity   = new_parity;
+		cbi->ms.fraction = fraction + (uint32_t)sle;
 	    }
 	}
     }
@@ -427,7 +418,7 @@ static int modulate(SNDFILE *sf, SF_INFO *sfinfo, struct cas_block_info *cbi)
 static int encode_remains(SNDFILE *sf, SF_INFO *sfinfo, struct cas_block_info *cbi)
 {
     if (sfinfo->format && cbi->ms.fraction)
-	write_sample(sf, sfinfo, (int64_t)cbi->ms.fraction * cbi->ms.parity);
+	write_samples(sf, sfinfo, (int64_t)cbi->ms.fraction * cbi->ms.parity, 1);
 
     return 0;
 }
@@ -459,16 +450,7 @@ static void set_title(SNDFILE *sf, struct cas_block_info *cbi)
 
 static int insert_silence(SNDFILE *sf, SF_INFO *sfinfo, int sec)
 {
-    int i, samples;
-
-    for (i = 0; i < sfinfo->channels; i++)
-	fbuf[i] = 0.0;
-
-    samples = sfinfo->samplerate * sec;
-    while (samples--)
-	sf_writef_double(sf, fbuf, 1);
-
-    return 0;
+    return write_samples(sf, sfinfo, 0, sfinfo->samplerate * sec);
 }
 
 static int process_input_file(SNDFILE *sf, SF_INFO *sfinfo, char *filename,
@@ -479,25 +461,33 @@ static int process_input_file(SNDFILE *sf, SF_INFO *sfinfo, char *filename,
     int bytes, blocks;
 
     memset(&cbi, 0, sizeof cbi);
-    cbi.baudrate = baudrate;
-    cbi.divisor = fudge_baudrate(&cbi.baudrate);
     in = open_input(filename, cbi.mangled_name);
+
+    cbi.filename = filename;
+    cbi.data = make_abcfile(in, &bytes); /* Also closes the input file */
+    cbi.data_blocks = blocks = bytes / 253;
 
     if (sfinfo->format) {
 	if (first) {
+	    cbi.baudrate = baudrate;
+	    cbi.divisor  = fudge_baudrate(&cbi.baudrate);
 	    set_title(sf, &cbi);
 	} else {
 	    insert_silence(sf, sfinfo, 5);
 	}
     }
 
-    cbi.filename = filename;
-    cbi.data = make_abcfile(in, &bytes); /* Also closes the input file */
-    cbi.data_blocks = blocks = bytes / 253;
+    /* The header block is always encoded at ABC80 speed */
+    cbi.baudrate = CAS_BAUDRATE_ABC80;
+    cbi.divisor = fudge_baudrate(&cbi.baudrate);
 
     cas_format_header(&cbi);
     if (encode_block(sf, sfinfo, &cbi))
 	return -1;
+
+    /* Now we can switch to a higher speed */
+    cbi.baudrate = baudrate;
+    cbi.divisor  = fudge_baudrate(&cbi.baudrate);
 
     while (blocks--) {
 	cbi.block_nr++;
@@ -559,6 +549,12 @@ int main(int argc, char *argv[])
 		break;
 	    case 'r':
 		baudrate = getnumarg(&argp);
+		break;
+	    case 'F':
+		baudrate = CAS_BAUDRATE_ABC800;
+		break;
+	    case 'S':
+		baudrate = CAS_BAUDRATE_ABC80;
 		break;
 	    case 'b':
 		sfinfo.format = 0; /* Unencoded output */

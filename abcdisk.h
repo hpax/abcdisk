@@ -4,6 +4,21 @@
 #include "compiler.h"
 #include "patchlevel.h"
 
+/* Integer divide with rounding */
+#define DIV_ROUND(x,y) (((x)+(y)/2)/(y))
+
+/*
+ * Default cassette speeds; this seems to be what ABC800 generates
+ * (slightly rounded numbers.)  A real ABC80 seems slightly quicker,
+ * around 750 baud, but can be interrupted by NMI generating a glitch.
+ */
+#define CAS_DIVISOR_ABC80	129
+#define CAS_DIVISOR_ABC800	35
+#define CAS_SIO_CLOCK		(1500000/16)
+
+#define CAS_BAUDRATE_ABC80	DIV_ROUND(CAS_SIO_CLOCK, CAS_DIVISOR_ABC80)
+#define CAS_BAUDRATE_ABC800	DIV_ROUND(CAS_SIO_CLOCK, CAS_DIVISOR_ABC800)
+
 /*
  * Windows has a different signature for mkdir(), but fortunately also
  * has an alias _mkdir() to look for...

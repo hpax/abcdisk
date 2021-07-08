@@ -198,12 +198,11 @@ int main(int argc, char *argv[])
 	exit(1);
     }
 
-    thresh = ((argc > 2) ? atof(argv[2]) : 5300.0)/32768.0;
+    thresh = ((argc > 2) ? atof(argv[2]) : CAS_BAUDRATE_ABC800*3)/32768.0;
     cutoff = (argc > 3) ? atof(argv[3]) : 0.0;
 
-    /* XXX: For ABC800 tapes, need to switch to 2400 baud after header */
     k = exp(-cutoff / sfinfo.samplerate);
-    xtime = sfinfo.samplerate / 700;    /* Samples per baud */
+    xtime = sfinfo.samplerate / CAS_BAUDRATE_ABC80;
 
     state = time = ptime = 0;
     samp = osamp = 0.0;
