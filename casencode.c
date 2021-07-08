@@ -47,6 +47,16 @@ struct cas_block_info {
     struct modulator_state ms;
 };
 
+static inline bool is_sndformat(int format)
+{
+    /* The major format must be != 0 */
+    return format & SF_FORMAT_TYPEMASK;
+}
+
+/* Unencoded binary formats */
+#define FORMAT_BINARY	1	/* Includes framing data */
+#define FORMAT_BLOCK	2	/* Just the blocks */
+
 static void version(void)
 {
     fprintf(stderr, "abcdisk %s\n", VERSION);
@@ -59,16 +69,23 @@ static void usage(int err)
     version();
     fprintf(stderr, "Usage: %s [options] inputfile[=outname]...\n"
 	    "Options:\n"
-	    "-f format      output sound file format (default wav)\n"
+	    "-o outputfile  write to a file instead of standard output\n"
 	    "-s samplerate  sample rate of output file (default 11025)\n"
 	    "-c channels    channels in output file (default 1)\n"
-	    "-b baudrate    output baud rate (default 725, ABC800 can use 2400)\n"
-	    "-o outputfile  write to a file instead of standard out\n"
+	    "-b baudrate    output baud rate (default %d, ABC800 can use %d)\n"
+	    "-S             ABC80 baud rate (%d)\n"
+	    "-F             ABC800 baud rate (%d)\n"
+	    "-f format      output sound file format (default wav)\n"
+	    "-f help        list available output formats\n"
+	    "-C             equivalent to -f cas\n"
+	    "-B             equivalent to -f blk\n"
 	    "-v             print verbose status messages\n"
 	    "-q             print no status messages\n"
 	    "-V             print version and exit\n"
 	    "-h             print this help text and exit\n"
-	    , _progname);
+	    , _progname,
+	    CAS_BAUDRATE_ABC80, CAS_BAUDRATE_ABC800,
+	    CAS_BAUDRATE_ABC80, CAS_BAUDRATE_ABC800);
     exit(err);
 }
 
@@ -103,7 +120,8 @@ static void list_formats(FILE *f)
 
     sf_command(NULL, SFC_GET_FORMAT_MAJOR_COUNT, &fmt_count, sizeof fmt_count);
 
-    fprintf(f, "%-7s %s\n", "bin", "unmodulated cassette data");
+    fprintf(f, "%-7s %s\n", "cas", "unmodulated cassette data");
+    fprintf(f, "%-7s %s\n", "blk", "cassette block data without framing");
 
     for (i = 0; i < fmt_count; i++) {
 	SF_FORMAT_INFO sfi;
@@ -176,8 +194,11 @@ static int getformatarg(char ***argp)
     const char *arg = getstrarg(argp);
     int fmt_count, i;
 
-    if (!strcmp(arg, "bin") || !strcmp(arg, "binary"))
-	return 0;		/* Raw unmodulated output */
+    if (!strcmp(arg, "cas") || !strcmp(arg, "bin") || !strcmp(arg, "binary"))
+	return FORMAT_BINARY;
+
+    if (!strcmp(arg, "blk") || !strcmp(arg, "block") || !strcmp(arg, "blocks"))
+	return FORMAT_BLOCK;
 
     sf_command(NULL, SFC_GET_FORMAT_MAJOR_COUNT, &fmt_count, sizeof fmt_count);
 
@@ -273,7 +294,7 @@ static SNDFILE *create_sndfile(const char *filename, SF_INFO *sfinfo)
 	errname = "stdout";
     }
 
-    if (sfinfo->format) {
+    if (is_sndformat(sfinfo->format)) {
 	refine_format(sfinfo);
 	if (!sf_format_check(sfinfo)) {
 	    fprintf(stderr, "%s: %s: invalid parameters for data format\n",
@@ -294,7 +315,8 @@ static SNDFILE *create_sndfile(const char *filename, SF_INFO *sfinfo)
 
     if (!sf) {
 	fprintf(stderr, "%s: %s: %s\n", _progname, errname,
-		sfinfo->format ? sf_strerror(NULL) : strerror(errno));
+		is_sndformat(sfinfo->format)
+		? sf_strerror(NULL) : strerror(errno));
 	exit(1);
     }
 
@@ -417,7 +439,7 @@ static int modulate(SNDFILE *sf, SF_INFO *sfinfo, struct cas_block_info *cbi)
 /* Write out any remaining stuff to round out the file */
 static int encode_remains(SNDFILE *sf, SF_INFO *sfinfo, struct cas_block_info *cbi)
 {
-    if (sfinfo->format && cbi->ms.fraction)
+    if (is_sndformat(sfinfo->format) && cbi->ms.fraction)
 	write_samples(sf, sfinfo, (int64_t)cbi->ms.fraction * cbi->ms.parity, 1);
 
     return 0;
@@ -426,12 +448,24 @@ static int encode_remains(SNDFILE *sf, SF_INFO *sfinfo, struct cas_block_info *c
 /* Encode or write a block */
 static int encode_block(SNDFILE *sf, SF_INFO *sfinfo, struct cas_block_info *cbi)
 {
-    if (!sfinfo->format) {
+    if (!is_sndformat(sfinfo->format)) {
 	FILE *f = (FILE *)sf;
-	size_t bytes;
+	size_t bytes = 0;
+	const void *data = NULL;
 
-	bytes = fwrite(&cbi->blk, 1, sizeof(cbi->blk), f);
-	return bytes != sizeof(cbi->blk) || ferror(f);
+	switch (sfinfo->format) {
+	case FORMAT_BINARY:
+	    data  = &cbi->blk;
+	    bytes = sizeof cbi->blk;
+	    break;
+	case FORMAT_BLOCK:
+	    data  = &cbi->blk.blktype;
+	    bytes = 256;	/* blktype+blkno+data */
+	    break;
+	default:
+	    break;
+	}
+	return fwrite(data, 1, bytes, f) != bytes || ferror(f);
     } else {
 	return modulate(sf, sfinfo, cbi);
     }
@@ -467,7 +501,7 @@ static int process_input_file(SNDFILE *sf, SF_INFO *sfinfo, char *filename,
     cbi.data = make_abcfile(in, &bytes); /* Also closes the input file */
     cbi.data_blocks = blocks = bytes / 253;
 
-    if (sfinfo->format) {
+    if (is_sndformat(sfinfo->format)) {
 	if (first) {
 	    cbi.baudrate = baudrate;
 	    cbi.divisor  = fudge_baudrate(&cbi.baudrate);
@@ -506,7 +540,7 @@ static int process_input_file(SNDFILE *sf, SF_INFO *sfinfo, char *filename,
 
 static void close_output(SNDFILE *sf, SF_INFO *sfinfo)
 {
-    if (sfinfo->format) {
+    if (is_sndformat(sfinfo->format)) {
 	sf_close(sf);
     } else if ((FILE *)sf != stdout) {
 	fclose((FILE *)sf);
@@ -556,8 +590,11 @@ int main(int argc, char *argv[])
 	    case 'S':
 		baudrate = CAS_BAUDRATE_ABC80;
 		break;
-	    case 'b':
-		sfinfo.format = 0; /* Unencoded output */
+	    case 'C':
+		sfinfo.format = FORMAT_BINARY; /* Unencoded output */
+		break;
+	    case 'B':
+		sfinfo.format = FORMAT_BLOCK; /* Block data output */
 		break;
 	    case 'v':
 		/* Reserved for verbose output */
