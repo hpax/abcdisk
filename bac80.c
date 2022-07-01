@@ -160,7 +160,7 @@ static uint8_t run_prefix[] = {
  * The address yyyy% is set to the entry point via a normal relocation.
  */
 static uint8_t restart_prefix[] = {
-    11,				/*  0 - line len */
+    13,				/*  0 - line len */
     0x01, 0x00,			/*  1 - line no */
     0x88,			/*  3 - IF */
     0xc7, 0, 0,			/*  4 - address */
