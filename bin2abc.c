@@ -273,7 +273,7 @@ int main(int argc, char *argv[])
     bool patch_mode = false;
     FILE *out;
     int nextloadaddr;
-    int firstaddr, lastaddr, i;
+    int firstaddr, lastaddr, i, ez;
     int err = 0;
     struct bindata *in;
 
@@ -481,10 +481,19 @@ int main(int argc, char *argv[])
     if (in->entrypoint == -1)
 	in->entrypoint = in->origin;
 
+    /* Convert to a semiclosed interval */
+    lastaddr++;
+
     /* Add a zero-filled section after the last data */
     if (bss) {
         uint8_t *dp = in->data + lastaddr;
         bool *ip = in->isset + lastaddr;
+
+	if (lastaddr + bss >= MAX_ADDR) {
+	    fprintf(stderr, "%s: %s: bss overruns end of address space\n",
+		    program_name, outputfile);
+	    exit(1);
+	}
 
         lastaddr += bss;
 
@@ -493,7 +502,16 @@ int main(int argc, char *argv[])
             *ip++ = true;
     }
 
-    in->datalen = lastaddr - in->origin + 1;
+    in->datalen = lastaddr - in->origin;
+    ez = 0;
+    i = lastaddr-1;
+    while (i >= in->origin) {
+	if (in->data[i])
+	    break;
+	ez++;
+	i--;
+    }
+    in->endzero = ez;
 
     out = open_file(outputfile, "wb");
     if (!out) {

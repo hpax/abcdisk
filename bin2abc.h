@@ -14,6 +14,7 @@ struct bindata {
     uint8_t *packed_relocs;	/* Packed relocations buffer */
     int origin;			/* Load address */
     int datalen;		/* Set bytes past origin */
+    int endzero;		/* ... including this many ending zeroes */
     int entrypoint;		/* Entry point address (possibly relative) */
     int firstline;		/* Line number to start at */
     int nrelocs;		/* Number of relocations */
@@ -61,6 +62,8 @@ void read_reloc_file(struct bindata *in, const char *filename);
 void push_reloc(struct bindata *in, uint16_t reloc);
 int pack_relocs(struct bindata *in, int delta, bool adjust);
 void apply_relocs(struct bindata *in);
+int tweak_relocs(struct bindata *in, uint8_t *data,
+		 uint16_t base, size_t len, int tweak);
 
 #define CHAIN_LEN 16
 

@@ -16,6 +16,7 @@ _basic_wrapper:
 	defb _enddata - _data	; Length of string data
 
 _data:
+_start:
 	pop hl			; Return address
 	pop de			; P-code position
 	inc de			; Skip end of integer statement

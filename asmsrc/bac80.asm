@@ -3,8 +3,6 @@
 ;;
 
 	include "setup80.inc"
-
-_start:
 	include "start80.inc"
 
 set_load_addr:
