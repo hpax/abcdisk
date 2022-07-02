@@ -2,6 +2,7 @@
 #include "bin2abc.h"
 
 #define MAXLINE 79
+#define COMPRESS_RUN 16
 
 int writebas(FILE *out, struct bindata *in)
 {
@@ -18,24 +19,37 @@ int writebas(FILE *out, struct bindata *in)
     data = in->data;
     isset = in->isset;
 
-    for (addr = 0; addr < MAX_ADDR; addr++) {
+    for (addr = 0; addr < MAX_ADDR; addr = nextaddr) {
         if (isset[addr]) {
-            if (buf_len) {
-                if (addr != nextaddr || buf_len > MAXLINE-5) {
-		    buf[buf_len++] = '\n';
-		    fwrite(buf, 1, buf_len, out);
-		    buf_len = 0;
+	    uint8_t c = data[addr];
+	    int n = 1;
+
+	    while (addr+n < MAX_ADDR && isset[addr+n] && data[addr+n] == c)
+		n++;		/* Multiple consecutive bytes */
+
+            if (buf_len &&
+                (n >= COMPRESS_RUN ||
+		 addr != nextaddr || buf_len > MAXLINE-5)) {
+		buf[buf_len++] = '\n';
+		fwrite(buf, 1, buf_len, out);
+		buf_len = 0;
+	    }
+
+	    if (n >= 16) {
+		nextaddr = addr + n;
+		fprintf(out,
+			"%d FOR Z%%=%d%% TO %d%% : POKE Z%%,%d%% : NEXT Z%%\n",
+			line++, addr, nextaddr-1, c);
+	    } else {
+		if (!buf_len) {
+		    buf_len = snprintf(buf, sizeof buf, "%d POKE %d%%",
+				       line++, addr);
 		}
-	    }
 
-	    if (!buf_len) {
-		buf_len = snprintf(buf, sizeof buf, "%d POKE %d%%",
-				   line++, addr);
+		buf_len += snprintf(buf + buf_len, sizeof buf - buf_len,
+				    ",%d%%", c);
+		nextaddr = addr + 1;
 	    }
-
-	    buf_len += snprintf(buf + buf_len, sizeof buf - buf_len,
-				",%d%%", data[addr]);
-	    nextaddr = addr + 1;
 	}
     }
 
