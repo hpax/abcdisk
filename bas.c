@@ -47,8 +47,14 @@ int writebas(FILE *out, struct bindata *in)
     if (in->subroutine) {
 	fprintf(out, "%d RETURN\n", line++);
     } else {
-	if (in->entrypoint >= 0)
-	    fprintf(out, "%d Z%%=CALL(%d%%)\n", line++, in->entrypoint);
+	if (in->entrypoint >= 0) {
+	    if (in->catch) {
+		fprintf(out, "%d ON ERROR GOTO %d\n", line, line+1);
+		line++;
+	    }
+	    fprintf(out, "%d Z%%=CALL(%d%%,ERRCODE)\n", line++,
+		    in->entrypoint);
+	}
 
 	switch (in->chain[0]) {
 	case ':':
