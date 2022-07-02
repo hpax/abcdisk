@@ -2,6 +2,7 @@
 #include "bin2abc.h"
 #include "asmsrc/bac80.h"
 #include "asmsrc/bac80r.h"
+#include "asmsrc/onerr80.h"
 
 #define BLKSIZE	253
 
@@ -151,24 +152,27 @@ static uint8_t run_prefix[] = {
 
 /*
  * This is the BASIC statement:
- *  1 IF CALL(yyyy%)
+ *  1 IF CALL(yyyy%,ERRCODE)
  * followed by an end of program marker (1 byte) (which also = END).
  *
  * This includes the BASIC statement encapsulation, since this is
  * part of the payload.
  *
  * The address yyyy% is set to the entry point via a normal relocation.
+ *
+ * DE is -1 for first RUN, error number (always < 128) for ON ERROR GOTO.
  */
-static uint8_t restart_prefix[] = {
-    13,				/*  0 - line len */
+static const uint8_t restart_prefix_bac[] = {
+    15,				/*  0 - line len */
     0x01, 0x00,			/*  1 - line no */
     0x88,			/*  3 - IF */
     0xc7, 0, 0,			/*  4 - address */
-    0xce, 0x3a,			/*  7 - CALL() */
-    0xba,			/*  8 - end integer */
-    0x87, 0x01,			/* 10 - skip one byte if false */
-    0x0d,			/* 12 - end of line */
-    0x01			/* 13 - End of BASIC program */
+    0xcd, 0x3c,			/*  7 - ERRCODE */
+    0xce, 0x3a,			/*  9 - CALL(,) */
+    0xba,			/* 11 - end integer */
+    0x87, 0x01,			/* 12 - skip one byte if false */
+    0x0d,			/* 14 - end of line */
+    0x01			/* 15 - End of BASIC program */
 };
 #define RESTART_CALL_OFFSET 5
 
@@ -190,6 +194,8 @@ int writebac80(FILE *out, struct bindata *in)
     int reloclen = 0;
     int loader_len;
     int loader_offset = 1;      /* 1 for the statement terminal CR */
+    uint8_t restart_prefix[sizeof restart_prefix_bac + sizeof onerr80_bin + 3];
+    uint8_t *pfxend = restart_prefix;
     int pfxlen = 0;
 
     memset(&blk, 0, sizeof blk);
@@ -205,8 +211,23 @@ int writebac80(FILE *out, struct bindata *in)
 
         if (!in->driver) {
             /* Application, add a restart prefix to payload */
-            pfxlen = sizeof restart_prefix;
-            set16(restart_prefix + RESTART_CALL_OFFSET, in->entrypoint);
+	    pfxend = mempcpy(restart_prefix, restart_prefix_bac,
+			     sizeof restart_prefix_bac);
+
+	    if (in->catch) {
+		set16(restart_prefix + RESTART_CALL_OFFSET,
+		      pfxend - restart_prefix - RESTART_CALL_OFFSET);
+		pfxend = mempcpy(pfxend, onerr80_bin, sizeof onerr80_bin);
+		if (in->entrypoint != 0) {
+		    *pfxend++ = 0xc3; /* JP */
+		    pfxend = set16(pfxend, in->entrypoint);
+		    pfxlen += 3;
+		    push_reloc(in, -2);
+		}
+	    } else {
+		set16(restart_prefix + RESTART_CALL_OFFSET, in->entrypoint);
+	    }
+	    pfxlen = pfxend - restart_prefix;
             push_reloc(in, RESTART_CALL_OFFSET - pfxlen);
         }
         loader[bac80r_SYM_DELTA] = pfxlen;

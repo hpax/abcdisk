@@ -242,6 +242,7 @@ static no_return help(void)
            "  -i, --ihex        input files are in Intel hex format\n"
            "  -d, --driver      generate .bac files suitable for device drivers\n"
            "  -D, --app         generate .bac files suitable for applications\n"
+	   "  -k, --catch       restart program on ON ERROR GOTO-capable error\n"
 	   "  -c, --chain       run another program after termination\n"
 	   "  -n, --new         erase program after execution\n"
 	   "  -C, --no-chain    do not chain another program, normal END\n"
@@ -323,6 +324,12 @@ int main(int argc, char *argv[])
                 } else if (!strcmp(optstr, "app") ||
                            !strcmp(optstr, "no-driver")) {
                     in->driver = false;
+		} else if (!strcmp(optstr, "catch") ||
+			   !strcmp(optstr, "onerr")) {
+		    in->catch = true;
+		} else if (!strcmp(optstr, "no-catch") ||
+			   !strcmp(optstr, "no-onerr")) {
+		    in->catch = false;
 		} else if (!strcmp(optstr, "chain")) {
 		    in->chain = LONG_ARG();
 		} else if (!strcmp(optstr, "new")) {
@@ -400,6 +407,12 @@ int main(int argc, char *argv[])
                     case 'D':
                         in->driver = false;
                         break;
+		    case 'k':
+			in->catch = true;
+			break;
+		    case 'K':
+			in->catch = false;
+			break;
 		    case 'c':
 			in->chain = SHORT_ARG();
 			break;

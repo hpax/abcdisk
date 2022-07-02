@@ -20,6 +20,7 @@ struct bindata {
     int packed_relocs_len;	/* Length of packed relocations */
     bool subroutine;		/* Generate a subroutine for GOSUB */
     bool driver;		/* Options suitable for a driver? */
+    bool catch;			/* Catch ON ERROR GOTO (BAC format)? */
     const char *chain;		/* Filename for chaining */
 };
 

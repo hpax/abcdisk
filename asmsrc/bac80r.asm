@@ -50,6 +50,7 @@ done:
 	ld bc,0
 	pop hl			; HL -> load address (= BOFA)
 	add hl,bc
+	ld de,-1		; Not ON ERROR GOTO
 	jp (hl)
 
 	include "end80.inc"
