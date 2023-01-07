@@ -9,6 +9,14 @@
 ;;; right thing here.
 ;;;
 
+	; Encode explicitly as this has to be a contiguous BASIC statement
+_basic_wrapper:
+	defb 0xcb		; String expression
+	defb 0x22		; Quotation mark
+	defb _enddata - _data	; Length of string data
+
+_data:
+_start:
 	pop hl			; Return address
 	pop de			; P-code position
 	inc de			; Skip end of integer statement

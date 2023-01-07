@@ -2,6 +2,8 @@
 #include "bin2abc.h"
 #include "asmsrc/bac80.h"
 #include "asmsrc/bac80r.h"
+#include "asmsrc/bac80rz.h"
+#include "asmsrc/onerr80.h"
 
 #define BLKSIZE	253
 
@@ -151,24 +153,27 @@ static uint8_t run_prefix[] = {
 
 /*
  * This is the BASIC statement:
- *  1 IF CALL(yyyy%)
+ *  1 IF CALL(yyyy%,ERRCODE)
  * followed by an end of program marker (1 byte) (which also = END).
  *
  * This includes the BASIC statement encapsulation, since this is
  * part of the payload.
  *
  * The address yyyy% is set to the entry point via a normal relocation.
+ *
+ * DE is -1 for first RUN, error number (always < 128) for ON ERROR GOTO.
  */
-static uint8_t restart_prefix[] = {
-    11,				/*  0 - line len */
+static const uint8_t restart_prefix_bac[] = {
+    15,				/*  0 - line len */
     0x01, 0x00,			/*  1 - line no */
     0x88,			/*  3 - IF */
     0xc7, 0, 0,			/*  4 - address */
-    0xce, 0x3a,			/*  7 - CALL() */
-    0xba,			/*  8 - end integer */
-    0x87, 0x01,			/* 10 - skip one byte if false */
-    0x0d,			/* 12 - end of line */
-    0x01			/* 13 - End of BASIC program */
+    0xcd, 0x3c,			/*  7 - ERRCODE */
+    0xce, 0x3a,			/*  9 - CALL(,) */
+    0xba,			/* 11 - end integer */
+    0x87, 0x01,			/* 12 - skip one byte if false */
+    0x0d,			/* 14 - end of line */
+    0x01			/* 15 - End of BASIC program */
 };
 #define RESTART_CALL_OFFSET 5
 
@@ -190,7 +195,10 @@ int writebac80(FILE *out, struct bindata *in)
     int reloclen = 0;
     int loader_len;
     int loader_offset = 1;      /* 1 for the statement terminal CR */
+    uint8_t restart_prefix[sizeof restart_prefix_bac + sizeof onerr80_bin + 3];
+    uint8_t *pfxend = restart_prefix;
     int pfxlen = 0;
+    int datalen = in->datalen;
 
     memset(&blk, 0, sizeof blk);
     blk.data[0] = 0x82;         /* Program start marker, not in memory */
@@ -199,24 +207,57 @@ int writebac80(FILE *out, struct bindata *in)
 
     if (in->relocs) {
         /* This is a relocatable binary, load it at BOFA */
-        loader = bac80r_bin;
-        loader_len = bac80r_SYM__end;
-        loader_offset += (loader_len - bac80r_SYM__start);
+	uint8_t *sym_neg_reloc_len;
 
         if (!in->driver) {
             /* Application, add a restart prefix to payload */
-            pfxlen = sizeof restart_prefix;
-            set16(restart_prefix + RESTART_CALL_OFFSET, in->entrypoint);
-            push_reloc(in, RESTART_CALL_OFFSET - pfxlen);
-        }
-        loader[bac80r_SYM_DELTA] = pfxlen;
-        set16(loader + bac80r_SYM_ENTRY, in->entrypoint + pfxlen);
+	    pfxend = mempcpy(restart_prefix, restart_prefix_bac,
+			     sizeof restart_prefix_bac);
 
-        reloclen = pack_relocs(in, pfxlen, false);
+	    if (in->catch) {
+		set16(restart_prefix + RESTART_CALL_OFFSET,
+		      pfxend - restart_prefix - RESTART_CALL_OFFSET);
+		pfxend = mempcpy(pfxend, onerr80_bin, sizeof onerr80_bin);
+		if (in->entrypoint != 0) {
+		    *pfxend++ = 0xc3; /* JP */
+		    pfxend = set16(pfxend, in->entrypoint);
+		    push_reloc(in, -2);
+		}
+	    } else {
+		set16(restart_prefix + RESTART_CALL_OFFSET, in->entrypoint);
+	    }
+	    pfxlen = pfxend - restart_prefix;
+            push_reloc(in, RESTART_CALL_OFFSET - pfxlen);
+
+	    tweak_relocs(in, in->data, 0, in->datalen, pfxlen);
+	    tweak_relocs(in, restart_prefix, -pfxlen, pfxlen, pfxlen);
+	}
+
+	if (in->endzero > bac80rz_SYM__end - bac80r_SYM__end) {
+	    loader = bac80rz_bin;
+	    loader_len = bac80rz_SYM__end;
+	    loader_offset += (loader_len - bac80rz_SYM__start);
+	    datalen -= in->endzero;
+
+	    set16(loader + bac80rz_SYM_ENTRY, in->entrypoint + pfxlen);
+	    set16(loader + bac80rz_SYM_BSSLEN, in->endzero);
+
+	    sym_neg_reloc_len = loader + bac80rz_SYM_NEG_RELOC_LEN;
+	} else {
+	    loader = bac80r_bin;
+	    loader_len = bac80r_SYM__end;
+	    loader_offset += (loader_len - bac80r_SYM__start);
+
+	    set16(loader + bac80r_SYM_ENTRY, in->entrypoint + pfxlen);
+
+	    sym_neg_reloc_len = loader + bac80r_SYM_NEG_RELOC_LEN;
+	}
+
+        reloclen = pack_relocs(in, 0, false);
         if (reloclen < 0)
             return -1;
 
-        set16(loader + bac80r_SYM_NEG_RELOC_LEN, -(reloclen+1));
+        set16(sym_neg_reloc_len, -(reloclen+1));
     } else {
         /* This is to be loaded at a fixed address */
         loader = bac80_bin;
@@ -237,7 +278,7 @@ int writebac80(FILE *out, struct bindata *in)
     stringdata(&blk, restart_prefix, pfxlen);
 
     /* Emit the actual binary data */
-    stringdata(&blk, in->data + in->origin, in->datalen);
+    stringdata(&blk, in->data + in->origin, datalen);
 
     /* Emit relocation information */
     if (in->relocs) {

@@ -47,6 +47,30 @@ void push_reloc(struct bindata *in, uint16_t r)
 }
 
 /*
+ * Tweak relocations that falls inside a specific data block.
+ */
+int tweak_relocs(struct bindata *in, uint8_t *data,
+		 uint16_t base, size_t len, int tweak)
+{
+    int nrelocs = in->nrelocs;
+    int i;
+    int tweaked = 0;
+
+    for (i = 0; i < nrelocs; i++) {
+	uint16_t r = in->relocs[i];
+	size_t o = r - base;
+	if (o < len) {
+	    uint16_t what = get16(data+o);
+	    set16(data+o, what + tweak);
+	    in->relocs[i] += tweak;
+	    tweaked++;
+	}
+    }
+
+    return tweaked;
+}
+
+/*
  * Pack relocations; this is done in place.
  * The value delta is added to the first replocation skip.
  *
@@ -92,6 +116,7 @@ int pack_relocs(struct bindata *in, int delta, bool adjust)
     while (nrelocs--) {
 	r = *rp++ + delta;
 	rd = r - last;
+
         if (rd == 0) {
             continue;           /* Duplicated relocation */
         } else if (rd < 0x80) {
@@ -107,7 +132,7 @@ int pack_relocs(struct bindata *in, int delta, bool adjust)
         }
         last = r + 2;
     }
-    *p++ = 0x80;                /* End markerxs */
+    *p++ = 0x80;                /* End marker */
     len = p - rbuf;
 
     /* If len == 1 then all we have is the end marker, nothing to adjust */

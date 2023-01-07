@@ -242,6 +242,7 @@ static no_return help(void)
            "  -i, --ihex        input files are in Intel hex format\n"
            "  -d, --driver      generate .bac files suitable for device drivers\n"
            "  -D, --app         generate .bac files suitable for applications\n"
+	   "  -k, --catch       restart program on ON ERROR GOTO-capable error\n"
 	   "  -c, --chain       run another program after termination\n"
 	   "  -n, --new         erase program after execution\n"
 	   "  -C, --no-chain    do not chain another program, normal END\n"
@@ -272,7 +273,7 @@ int main(int argc, char *argv[])
     bool patch_mode = false;
     FILE *out;
     int nextloadaddr;
-    int firstaddr, lastaddr, i;
+    int firstaddr, lastaddr, i, ez;
     int err = 0;
     struct bindata *in;
 
@@ -323,6 +324,12 @@ int main(int argc, char *argv[])
                 } else if (!strcmp(optstr, "app") ||
                            !strcmp(optstr, "no-driver")) {
                     in->driver = false;
+		} else if (!strcmp(optstr, "catch") ||
+			   !strcmp(optstr, "onerr")) {
+		    in->catch = true;
+		} else if (!strcmp(optstr, "no-catch") ||
+			   !strcmp(optstr, "no-onerr")) {
+		    in->catch = false;
 		} else if (!strcmp(optstr, "chain")) {
 		    in->chain = LONG_ARG();
 		} else if (!strcmp(optstr, "new")) {
@@ -400,6 +407,12 @@ int main(int argc, char *argv[])
                     case 'D':
                         in->driver = false;
                         break;
+		    case 'k':
+			in->catch = true;
+			break;
+		    case 'K':
+			in->catch = false;
+			break;
 		    case 'c':
 			in->chain = SHORT_ARG();
 			break;
@@ -468,10 +481,19 @@ int main(int argc, char *argv[])
     if (in->entrypoint == -1)
 	in->entrypoint = in->origin;
 
+    /* Convert to a semiclosed interval */
+    lastaddr++;
+
     /* Add a zero-filled section after the last data */
     if (bss) {
         uint8_t *dp = in->data + lastaddr;
         bool *ip = in->isset + lastaddr;
+
+	if (lastaddr + bss >= MAX_ADDR) {
+	    fprintf(stderr, "%s: %s: bss overruns end of address space\n",
+		    program_name, outputfile);
+	    exit(1);
+	}
 
         lastaddr += bss;
 
@@ -480,7 +502,16 @@ int main(int argc, char *argv[])
             *ip++ = true;
     }
 
-    in->datalen = lastaddr - in->origin + 1;
+    in->datalen = lastaddr - in->origin;
+    ez = 0;
+    i = lastaddr-1;
+    while (i >= in->origin) {
+	if (in->data[i])
+	    break;
+	ez++;
+	i--;
+    }
+    in->endzero = ez;
 
     out = open_file(outputfile, "wb");
     if (!out) {

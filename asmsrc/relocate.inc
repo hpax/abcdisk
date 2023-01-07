@@ -3,13 +3,12 @@
 	;; HL -> relocations
 reloc:
 	ld a,(hl)
+	inc hl
 	cp 80h			; JR doesn't support testing the sign bit
 	jr nc,reloc_large
 
 	; Apply relocation: HL += 1, DE += A, (DE) += BC, DE += 2
 reloc_apply:
-	inc hl
-
 	add e
 	ld e,a
 	jr nc,nocarry
@@ -31,10 +30,11 @@ nocarry:
 reloc_large:
 	sub 81h
 	jr c,reloc_done
-	inc hl
 	add d
 	ld d,a
 	ld a,(hl)
+	inc hl
 	jr reloc_apply
 
 reloc_done:
+	;; HL -> byte after last relocation
