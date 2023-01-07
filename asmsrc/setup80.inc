@@ -6,6 +6,7 @@
 	defc CHAINPTR=0E64h	; Pointer to CHAIN
 	defc BOFA=65052
 	defc EOFA=65054
+	defc HEAP=65056
 	defc ONERR=65076	; Target for ON ERROR GOTO
 
 	; Encode explicitly as this has to be a contiguous BASIC statement
