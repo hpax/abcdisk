@@ -1,28 +1,28 @@
 dnl Process this file with autoconf 2.69 or later to produce
 dnl a configure script.
-AC_PREREQ([2.69])
+AC_PREREQ([2.71])
 
 AC_CONFIG_MACRO_DIR(autoconf)
 AC_CONFIG_MACRO_DIRS(autoconf)
 
-AC_INIT(abcwrite.c)
+AC_INIT
+AC_CONFIG_SRCDIR([abcwrite.c])
 AC_CONFIG_HEADERS(config/config.h)
 
 AC_CONFIG_AUX_DIR(autoconf/helpers)
 
-dnl If we have wine installed, don't run it when checking for cross-compile
-WINELOADER=/dev/null
-export WINELOADER
-
 AC_PREFIX_PROGRAM(abcwrite)
 
-dnl Get canonical target ("host") name
-AC_CANONICAL_HOST
+dnl Get canonical build and host (runtime) names
+dnl Note that "target" in GNU terminology means the target of a compiler,
+dnl which is not applicable here.
+dnl
+dnl This must be run before the first compiler check.
+PA_CROSS_COMPILE
 
 dnl Checks for programs.
 AC_USE_SYSTEM_EXTENSIONS
 AC_PROG_CC
-AC_PROG_CC_C99
 AC_PROG_LN_S
 AC_PROG_MAKE_SET
 AC_PROG_INSTALL
@@ -41,12 +41,6 @@ byte first (like Motorola and SPARC, unlike Intel and VAX).])
 AH_TEMPLATE(WORDS_LITTLEENDIAN,
 [Define to 1 if your processor stores words with the least significant
 byte first (like Intel and VAX, unlike Motorola and SPARC).])
-
-dnl Checks for standard header files.
-AC_HEADER_STDC
-AC_HEADER_STDBOOL
-AC_CHECK_HEADERS(inttypes.h)
-AC_CHECK_HEADERS(stdnoreturn.h)
 
 dnl Force gcc and gcc-compatible compilers treat signed integers
 dnl as 2's complement
@@ -118,9 +112,13 @@ AS_IF([test x"$with_libsndfile" != xno],
   done
  ])
 AC_SEARCH_LIBS(sf_readf_double, [sndfile sndfile-1],
- [EXTRA_PROGS='casdecode casencode'])
+ [EXTRA_PROGS='casdecode casencode'],
+ [AC_MSG_WARN([libsndfile not found, cannot build casencode and casdecode])])
 ])
 AC_SUBST(EXTRA_PROGS)
+
+dnl libelf
+
 
 dnl Programs
 AC_PROG_MKDIR_P
@@ -170,9 +168,9 @@ PA_ADD_CPPFLAGS([-Werror=attributes])
 PA_FUNC_ATTRIBUTE(noreturn)
 PA_FUNC_ATTRIBUTE(returns_nonnull)
 PA_FUNC_ATTRIBUTE(malloc)
-PA_FUNC_ATTRIBUTE(alloc_size, (1))
+PA_FUNC_ATTRIBUTE(alloc_size, [1])
 PA_FUNC_ATTRIBUTE(sentinel,,, [const char *, ...], ["a","b",NULL])
-PA_FUNC_ATTRIBUTE(format, [(printf,1,2)], int, [const char *, ...], ["%d",1])
+PA_FUNC_ATTRIBUTE(format, [printf,1,2], int, [const char *, ...], ["%d",1])
 PA_FUNC_ATTRIBUTE(const)
 PA_FUNC_ATTRIBUTE(pure)
 PA_FUNC_ATTRIBUTE(cold)
