@@ -117,47 +117,10 @@ AC_SEARCH_LIBS(sf_readf_double, [sndfile sndfile-1],
 ])
 AC_SUBST(EXTRA_PROGS)
 
-dnl libelf
-
-
 dnl Programs
 AC_PROG_MKDIR_P
 AC_PROG_INSTALL
-
-dnl To build the assembly sources, we need z80asm from z88dk
-_pa_check_z80asm='z88dk/z80asm z88dk-z80asm z80asm'
-AC_ARG_WITH([z80asm],
-    AS_HELP_STRING([--with-z80asm=name],
-    [name of z88dk z80asm assembler with --reloc-info support]),
-    [_pa_check_z80asm="'$withval' $_pa_check_z80asm"])
-
-_pa_search_path_Z80ASM="${PATH_SEPARATOR}$PATH"
-AC_ARG_WITH([z88dk],
-    AS_HELP_STRING([--with-z88dk=path],
-    [path to z88dk executables (used for z80asm)]),
-    [_pa_search_path_Z80ASM="${PATH_SEPARATOR}${withval}${_pa_search_path_Z80ASM}"])
-
-AC_CACHE_CHECK([for z80asm from zd88k],
-[ac_cv_path_Z80ASM],
-[AC_PATH_PROGS_FEATURE_CHECK([Z80ASM],
-	[$_pa_check_z80asm],
-  [[
-    if "$ac_path_Z80ASM" 2>&1 | grep -q '^Z80 Module Assembler' > /dev/null 2>&1
-    then
-        ac_cv_path_Z80ASM="$ac_path_Z80ASM"
-	ac_path_Z80ASM_found=':'
-    fi
-    ]],
-    [ac_cv_path_Z80ASM='not found'],
-    [$_pa_search_path_Z80ASM])])
-
-Z80ASM=z80asm
-AS_IF([test x"$ac_cv_path_Z80ASM" != x'not found'],
-      [
-        Z80ASM="$ac_cv_path_Z80ASM"
-        EXTRA_PROGS="$EXTRA_PROGS bin2abc"
-      ])
-AC_SUBST(Z80ASM)
+PA_PROG_Z80ASM
 
 dnl
 dnl Check for supported gcc attributes; some compilers (e.g. Sun CC)
