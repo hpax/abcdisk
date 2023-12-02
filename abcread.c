@@ -159,8 +159,9 @@ extract_dir_sector(struct pathinfo *path, struct directory *dir,
                 cleft = ((header[1] & 31) + 1) << disk->fmt->cluster_shift;
 
 #ifdef DEBUG
-		printf("%s: hsect %d (0x%x) dsect %d (0x%x), count %d\n",
-		       path->abcpath, hsect, hsect, dsect, dsect, cleft);
+		printf("%s: extent hsect %d count %d, lsect %d-%d, dsect %d-%d\n",
+		       path->abcpath, hsect, cleft, nsec, nsec+cleft-1,
+		       dsect, dsect+cleft-1);
 #endif
 
                 header += 2;
@@ -200,10 +201,11 @@ extract_dir_sector(struct pathinfo *path, struct directory *dir,
 	    if (check_sector) {
 		unsigned int sect_seq = sector[1] + (sector[2] << 8);
 		if (sector[0] != (i << 4) + sectindex) {
-		    fprintf(stderr, "%s:%s%s: bad ID in prefix (sec %u #%u dir %d:%d hdr %u prefix %02x)\n",
+		    fprintf(stderr, "%s:%s%s: bad ID in prefix (prefix %02x expected %02x sec %u #%u dir %d:%d hdr %u)\n",
 			    path->infile, path->abcpath,
 			    is_ufd ? " (ufd)" : "",
-			    dsect, nsec, sectnr, i, hsect, sector[0]);
+			    sector[0], (i << 4) + sectindex,
+			    dsect, nsec, sectnr, i, hsect);
 		} else if (sect_seq != nsec) {
 		    fprintf(stderr, "%s:%s%s: bad sequence number %u (sec %u #%u dir %d:%d hdr %u)\n",
 			    path->infile, path->abcpath,
