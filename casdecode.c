@@ -208,7 +208,7 @@ int main(int argc, char *argv[])
     samp = osamp = 0.0;
     v = 0.0;
 
-    frame = calloc(sizeof *frame, sfinfo.channels);
+    frame = calloc(sfinfo.channels, sizeof *frame);
     if (!frame) {
 	perror(argv[0]);
 	exit(1);
