@@ -400,10 +400,9 @@ static int modulate(SNDFILE *sf, SF_INFO *sfinfo, struct cas_block_info *cbi)
     size_t bytes = sizeof cbi->blk;
     uint64_t sle;		/* samples/half bit * 2^32 */
 
-    sle = (((uint64_t)sfinfo->samplerate << 31) +
-	   ((uint64_t)cbi->baudrate << 30))
+    /* The adding of (cbi->baudrate >> 1) is to produce a rounded result */
+    sle = (((uint64_t)sfinfo->samplerate << 31) + (cbi->baudrate >> 1))
 	/ cbi->baudrate;
-
     assert(sle >> 32);
 
     while (bytes--) {
