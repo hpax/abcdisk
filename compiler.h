@@ -64,13 +64,7 @@
 #endif
 
 #ifndef __cplusplus		/* C++ has false, true, bool as keywords */
-# ifdef HAVE_STDBOOL_H
-#  include <stdbool.h>
-# else
-/* This is sort of dangerous, since casts will behave different than
-   casting to the standard boolean type.  Always use !!, not (bool). */
-typedef enum bool { false, true } bool;
-# endif
+#include <stdbool.h>
 #endif
 
 /*
