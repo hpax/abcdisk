@@ -8,7 +8,18 @@
 	include "setup80.inc"
 	include "start80.inc"
 
-	ld de,(BOFA)		; BOFA = start of data
+	ld hl,(BOFA)		; Current BOFA = start of data
+	;; Relign BOFA to a 16-byte boundary. This is always possible,
+	;; because the leader BASIC line is longer than that.
+	ld d,h
+	ld a,l
+	add 15
+	jr nc,al1
+	inc d
+al1:	and 0F0h
+	ld e,a
+	ld (BOFA),de
+
 	push de			; Save for done
 	push de			; Save for relocation
 

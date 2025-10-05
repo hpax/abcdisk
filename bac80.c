@@ -162,6 +162,8 @@ static uint8_t run_prefix[] = {
  * The address yyyy% is set to the entry point via a normal relocation.
  *
  * DE is -1 for first RUN, error number (always < 128) for ON ERROR GOTO.
+ *
+ * The alignment code currently assumes this is a multiple of 16 bytes.
  */
 static const uint8_t restart_prefix_bac[] = {
     15,				/*  0 - line len */

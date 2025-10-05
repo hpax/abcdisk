@@ -4,10 +4,10 @@
 ;; This routine explicitly can do overlapping copies as
 ;; long as they are *downward*.
 ;;
+;; HL -> source location for the data (one BASIC line skipped)
 ;; DE -> target location for the data
 ;;
 
-	ld hl,(BOFA)
 	ld b,0
 	ld c,(hl)		; Skip the first line
 	add hl,bc

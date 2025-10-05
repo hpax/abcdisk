@@ -8,6 +8,7 @@
 set_load_addr:
 	defc LOAD=set_load_addr+1
 	ld de,0			; Load address
+	ld hl,(BOFA)		; Source address
 
 	include "copy80.inc"
 
