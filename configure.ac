@@ -104,11 +104,13 @@ AC_ARG_WITH([libsndfile],
   [location of libsndfile install]))
 AS_IF([test x"$with_libsndfile" != xno],
 [AS_IF([test x"$with_libsndfile" != x -a x"$with_libsndfile" != xyes],
- [for f in "$with_libsndfile"/lib*; do
-   AS_IF([test -d "$f"], [PA_ADD_LDFLAGS([-L"$f"])])
+ [for f in "$with_libsndfile"/lib*
+  do
+   AS_IF([test -d "$f"], [LDFLAGS="$LDFLAGS -L$f"])
   done
-  for f in "$with_libsndfile"/include*; do
-   AS_IF([test -d "$f"], [PA_ADD_CPPFLAGS([-I"$f"])])
+  for f in "$with_libsndfile"/include*
+  do
+   AS_IF([test -d "$f"], [CPPFLAGS="$CPPFLAGS -I$f"])
   done
  ])
 AC_SEARCH_LIBS(sf_readf_double, [sndfile sndfile-1],
@@ -129,7 +131,7 @@ dnl some other features of gcc.
 dnl
 PA_ADD_CPPFLAGS([-Werror=attributes])
 PA_FUNC_ATTRIBUTE(noreturn)
-PA_FUNC_ATTRIBUTE(returns_nonnull)
+PA_FUNC_ATTRIBUTE(returns_nonnull,,[void *],,,never_null)
 PA_FUNC_ATTRIBUTE(malloc)
 PA_FUNC_ATTRIBUTE(alloc_size, [1])
 PA_FUNC_ATTRIBUTE(sentinel,,, [const char *, ...], ["a","b",NULL])
