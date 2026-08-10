@@ -165,7 +165,7 @@ static uint8_t run_prefix[] = {
  *
  * The alignment code currently assumes this is a multiple of 16 bytes.
  */
-static const uint8_t restart_prefix_bac[] = {
+static const uint8_t restart_prefix_bac[16] = {
     15,				/*  0 - line len */
     0x01, 0x00,			/*  1 - line no */
     0x88,			/*  3 - IF */
