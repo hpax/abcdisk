@@ -4,7 +4,7 @@
 ;; This routine explicitly can do overlapping copies as
 ;; long as they are *downward*.
 ;;
-;; HL -> source location for the data (one BASIC line skipped)
+;; HL -> source location for the data (the first BASIC line will be skipped)
 ;; DE -> target location for the data
 ;;
 
