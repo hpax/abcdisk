@@ -29,6 +29,7 @@ casdecode
 casencode
 bin2abc
 /autoconf/aclocal.m4
+/autoconf/clean.sh
 /autoconf/helpers
 /config
 /config.log
