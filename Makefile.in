@@ -20,6 +20,8 @@ PERL		= perl
 RM_F		= rm -f
 Z80ASM          = @Z80ASM@
 INSTALL         = @INSTALL@
+INSTALL_PROGRAM	= @INSTALL_PROGRAM@
+INSTALL_DATA	= @INSTALL_DATA@
 
 O		= @OBJEXT@
 X		= @EXEEXT@
@@ -112,4 +114,4 @@ spotless: allclean confclean
 	      config/config.h.in config/unconfig.h
 
 install: all
-	$(INSTALL) $(EXE) $(bindir)
+	$(INSTALL_PROGRAM) $(EXE) $(bindir)
