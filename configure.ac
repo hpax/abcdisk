@@ -14,11 +14,10 @@ AC_CONFIG_AUX_DIR(autoconf/helpers)
 AC_PREFIX_PROGRAM(abcwrite)
 
 dnl Get canonical build and host (runtime) names
-dnl Note that "target" in GNU terminology means the target of a compiler,
-dnl which is not applicable here.
-dnl
 dnl This must be run before the first compiler check.
+AS_IF([test "x$target_alias" = x],[target_alias=z80-none-elf])
 PA_CROSS_COMPILE
+AC_CANONICAL_TARGET
 
 dnl Checks for programs.
 AC_USE_SYSTEM_EXTENSIONS
@@ -122,6 +121,12 @@ AC_SUBST(EXTRA_PROGS)
 dnl Programs
 AC_PROG_MKDIR_P
 AC_PROG_INSTALL
+
+AC_CHECK_TARGET_TOOL([AS_FOR_TARGET], [as])
+AC_CHECK_TARGET_TOOL([LD_FOR_TARGET], [ld])
+AC_CHECK_TARGET_TOOL([OBJCOPY_FOR_TARGET], [objcopy])
+AC_CHECK_TARGET_TOOL([READELF_FOR_TARGET], [readelf])
+AC_CHECK_TARGET_TOOL([NM_FOR_TARGET], [nm])
 PA_PROG_Z80ASM
 
 dnl
