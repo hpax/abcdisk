@@ -169,7 +169,7 @@ success:
 
 const char *program_name;
 
-static no_return usage(void)
+static noreturn_func void usage(void)
 {
     fprintf(stderr, "abcdisk %s\n", VERSION);
     fprintf(stderr, "Type %s --help for usage instructions\n", program_name);
@@ -225,7 +225,7 @@ static const char *chainfile(const char *filename, bool driver)
     return driver ? "" : no_chain;
 }
 
-static no_return help(void)
+static noreturn_func void help(void)
 {
     printf("abcdisk %s\n", VERSION);
     printf("Usage: %s [options...] inputfiles...\n"
@@ -280,7 +280,7 @@ int main(int argc, char *argv[])
     program_name = argv[0];
     (void)argc;
 
-    in = calloc(sizeof *in, 1);
+    in = calloc(1, sizeof *in);
     in->entrypoint = -1;
     in->firstline = 1;
     in->subroutine = false;
