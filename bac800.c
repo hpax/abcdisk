@@ -1,8 +1,8 @@
 #include "abcdisk.h"
 #include "bin2abc.h"
-#include "asmsrc/bac800.h"
-#include "asmsrc/bac800d.h"
-#include "asmsrc/bac800a.h"
+#include <asm/obj/bac800.h>
+#include <asm/obj/bac800d.h>
+#include <asm/obj/bac800a.h>
 
 /* This trailer simply means "this program has no long variable names */
 static const uint8_t trailer[] = {

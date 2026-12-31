@@ -1,40 +1,50 @@
 #!/usr/bin/perl
 
-# Convert a binary and a map file to a C file
+# Convert a flat binary and its ELF text symbols to C.
+# Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
 
 use bytes;
 use strict;
+use File::Basename qw(basename);
 use File::Spec;
 
-my ($prefix, $bin, $map, $c, $h, $i) = @ARGV;
+my ($prefix, $bin, $sym, $c, $h, $i) = @ARGV;
 
 if (!defined($h)) {
-    die "Usage: $0 prefix file.bin file.map file.c file.h [common.h]\n";
+    die "Usage: $0 prefix file.bin file.sym file.c file.h [common.h]\n";
 }
 
-open(BIN, '<:raw', $bin) or die;
-open(MAP, '<', $map) or die;
-open(C, '>', $c) or die;
-open(H, '>', $h) or die;
+open(BIN, '<:raw', $bin) or die "$bin: $!\n";
+open(SYM, '<', $sym) or die "$sym: $!\n";
 
 my $bindata;
-my $binlen = read(BIN, $bindata, 65536);
+my $binlen = read(BIN, $bindata, 65537);
+defined($binlen) or die "$bin: $!\n";
+$binlen > 0 && $binlen <= 65536 or die "$bin: invalid Z80 binary size\n";
 
 close(BIN);
 
 my %syms = ();
-while (defined(my $line = <MAP>)) {
-    if ($line =~ /^(\S+)\s*\=\s*\$?([0-9a-f]+)/i) {
-	$syms{$1} = hex $2;
+while (defined(my $line = <SYM>)) {
+    # POSIX nm output: name type value [size]. Only exported text symbols
+    # are byte offsets into the loader linked at address zero.
+    if ($line =~ /^([A-Za-z_][A-Za-z0-9_]*)\s+T\s+([0-9A-Fa-f]+)(?:\s|$)/) {
+	my ($name, $offset) = ($1, hex $2);
+	$offset <= $binlen or die "$sym: $name is outside $bin\n";
+	$syms{$name} = $offset;
     }
 }
-close(MAP);
+close(SYM);
 
 # Symbols sorted in order of appearance
-my @ssym = sort { $syms{$a} <=> $syms{$b} } keys(%syms);
+my @ssym = sort { $syms{$a} <=> $syms{$b} || $a cmp $b } keys(%syms);
 
-my $hguard = "BIN_\U$h";
+my $hbase = basename($h);
+my $hguard = "BIN_\U$hbase";
 $hguard =~ s/[^A-Z0-9_]/_/g;
+
+open(C, '>', $c) or die "$c: $!\n";
+open(H, '>', $h) or die "$h: $!\n";
 
 print H "#ifndef $hguard\n";
 print H "#define $hguard 1\n\n";
@@ -47,14 +57,11 @@ foreach my $s (@ssym) {
 
 print H "\n#endif /* $hguard */\n";
 
-close(H);
+close(H) or die "$h: $!\n";
 
-print C "#include \"$h\"\n\n";
+print C "#include \"$hbase\"\n\n";
 
 print C "unsigned char ${prefix}_bin[${binlen}] = {\n";
-
-my $rlen = 0;
-my $pfx = "\t";
 
 my @bin = unpack("C*", $bindata);
 
@@ -72,7 +79,7 @@ for (my $i = 0; $i < $binlen; $i++) {
 }
 printf C "\n};\n";
 
-close(C);
+close(C) or die "$c: $!\n";
 
 if ($i) {
     # See if we need to append this to the common include file

@@ -152,7 +152,8 @@ SECTIONS
   __bss_end = .;
   __bss_len = __bss_end - __bss_start;
   . = ALIGN(1);
-  _end = .; PROVIDE (end = .);
+  /* Loader sources can define _end at the end of their file data. */
+  PROVIDE (_end = .); PROVIDE (end = .);
 
 /* Stabs debugging sections.  */
   .stab          0 : { *(.stab) }

@@ -140,6 +140,8 @@ dnl support these, but don't define __GNUC__ as they don't support
 dnl some other features of gcc.
 dnl
 PA_ADD_CPPFLAGS([-Werror=attributes])
+pa_saved_cppflags=$CPPFLAGS
+CPPFLAGS="$CPPFLAGS -I$srcdir"
 PA_FUNC_ATTRIBUTE(noreturn)
 PA_FUNC_ATTRIBUTE(returns_nonnull,,[void *],,,never_null)
 PA_FUNC_ATTRIBUTE(malloc)
@@ -150,6 +152,7 @@ PA_FUNC_ATTRIBUTE(const)
 PA_FUNC_ATTRIBUTE(pure)
 PA_FUNC_ATTRIBUTE(cold)
 PA_FUNC_ATTRIBUTE_ERROR
+CPPFLAGS=$pa_saved_cppflags
 
 dnl
 dnl support function sections (if available)

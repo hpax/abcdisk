@@ -9,11 +9,13 @@
 ;;; right thing here.
 ;;;
 
+	.globl _start
+
 	; Encode explicitly as this has to be a contiguous BASIC statement
 _basic_wrapper:
-	defb 0xcb		; String expression
-	defb 0x22		; Quotation mark
-	defb _enddata - _data	; Length of string data
+	.byte 0xcb		; String expression
+	.byte 0x22		; Quotation mark
+	.byte _enddata - _data	; Length of string data
 
 _data:
 _start:

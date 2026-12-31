@@ -1,3 +1,5 @@
+	.globl _end
+
 _enddata:
-	defb 0xbb		; Terminate string expression
+	.byte 0xbb		; Terminate string expression
 _end:

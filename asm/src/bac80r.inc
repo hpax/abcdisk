@@ -1,36 +1,40 @@
 ;;
 ;; Relocating ABC80 .bac loader loading at BOFA
+;; Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
 ;;
 ;; To load a device driver, move BOFA to the desired address
 ;; after initialization, and use the CHAIN/NEW option.
 ;;
 
-	include "setup80.inc"
-	include "start80.inc"
+#include "setup80.inc"
+#include "start80.inc"
+
+	.globl NEG_RELOC_LEN, ENTRY
 
 	ld hl,(BOFA)		; Current BOFA = start of data
 	;; Relign BOFA to a 16-byte boundary. This is always possible,
 	;; because the leader BASIC line is longer than that.
 	ld d,h
 	ld a,l
-	add 15
+	add a,15
 	jr nc,al1
 	inc d
-al1:	and 0F0h
+al1:	and 0x0F0
 	ld e,a
 	ld (BOFA),de
 
 	push de			; Save for done
 	push de			; Save for relocation
 
-	include "copy80.inc"
+#include "copy80.inc"
 
 set_reloc_len:
-	defc NEG_RELOC_LEN=set_reloc_len+1
+	.equ NEG_RELOC_LEN, set_reloc_len+1
 	ld hl,0			; Negative (length of relocation data + 1)
 	add hl,de		; HL -> relocations-1 = new EOFA
 
-	if ZERO_BSS
+#if ZERO_BSS
+	.globl BSSLEN
 
 	push hl			; HL -> data (= BOFA)
 
@@ -40,11 +44,11 @@ set_reloc_len:
 	ld e,l
 	ld d,h
 set_bsslen:
-	defc BSSLEN=set_bsslen+1
+	.equ BSSLEN, set_bsslen+1
 	ld bc,0
 	add hl,bc		; carry <- 0
 	ex de,hl
-	ld bc,_end + 2 - zb_after_self_move 
+	ld bc,_end + 2 - zb_after_self_move
 	lddr
 	inc de
 	push de
@@ -75,7 +79,7 @@ zb_after_self_move:
 	ex de,hl		; HL <- new EOFA
 
 	;; HL -> relocations-1 = new EOFA
-	endif ; ZERO_BSS
+#endif
 
 	;;
 	;; Move EOFA to the end of our data; the C code will already
@@ -90,16 +94,16 @@ zb_after_self_move:
 	ld c,e
 	ld b,d
 
-	include "relocate.inc"
+#include "relocate.inc"
 
 	;; All done, jump to entry point
 	;; The stack is all set up for return to CHAIN, NEW or END
 done:
-	defc ENTRY=done+1	; relative to BOFA
+	.equ ENTRY, done+1	; relative to BOFA
 	ld bc,0
 	pop hl			; HL -> load address (= BOFA)
 	add hl,bc
 	ld de,-1		; Not ON ERROR GOTO
 	jp (hl)
 
-	include "end80.inc"
+#include "end80.inc"

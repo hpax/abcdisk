@@ -1,9 +1,9 @@
 #include "abcdisk.h"
 #include "bin2abc.h"
-#include "asmsrc/bac80.h"
-#include "asmsrc/bac80r.h"
-#include "asmsrc/bac80rz.h"
-#include "asmsrc/onerr80.h"
+#include <asm/obj/bac80.h>
+#include <asm/obj/bac80r.h>
+#include <asm/obj/bac80rz.h>
+#include <asm/obj/onerr80.h>
 
 #define BLKSIZE	253
 

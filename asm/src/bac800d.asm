@@ -1,11 +1,14 @@
 ;
 ; .bac device driver (load at BOTTOM) loader for ABC800
+; Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
 ;
 ; RET returns to BASIC, which by default ENDs, see run800.inc.
 ;
 
-	include "setup800.inc"
-	include "run800.inc"
+#include "setup800.inc"
+#include "run800.inc"
+
+	.globl _start, _end, DATA_OFFSET, DATA_LEN, ENTRY
 
 _start:				; HL points here
 	push hl
@@ -14,7 +17,7 @@ _start:				; HL points here
 	ex (sp),hl		; On top of stack now: -> reloc_data
 
 set_data_offset:
-	defc DATA_OFFSET=set_data_offset+1
+	.equ DATA_OFFSET, set_data_offset+1
 	ld de,0
 	add hl,de
 	;; HL -> input data
@@ -23,7 +26,7 @@ set_data_offset:
 	push de
 
 set_data_len:
-	defc DATA_LEN=set_data_len+1
+	.equ DATA_LEN, set_data_len+1
 	ld bc,0
 	ldir
 
@@ -34,10 +37,10 @@ set_data_len:
 
 	push de			; Save data address
 
-	include "relocate.inc"
+#include "relocate.inc"
 
 done:
-	defc ENTRY=done+1
+	.equ ENTRY, done+1
 	ld hl,0
 	pop de			; DE -> data address
 	add hl,de

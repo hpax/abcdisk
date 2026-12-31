@@ -18,8 +18,8 @@
 *.abs
 *.reloc
 *.bac
-/asmsrc/*.c
-/asmsrc/*.h
+/asm/build/
+/asm/obj/
 abcread
 abctext
 abcwrite

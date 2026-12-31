@@ -5,8 +5,10 @@
 ;;; twice in memory, but requires less of the tool chain.
 ;;;
 
-	include "setup800.inc"
-	include "run800.inc"
+#include "setup800.inc"
+#include "run800.inc"
+
+	.globl _start, _end, ADDRESS, LENGTH, ENTRY
 
 _start:				; HL points here
 	ld de,_end - _start
@@ -14,7 +16,7 @@ _start:				; HL points here
 
 	push hl
 _ldde:
-	defc ADDRESS=_ldde+1
+	.equ ADDRESS, _ldde+1
 	ld hl,0
 	push hl
 	ld de,(HEAP)
@@ -25,10 +27,10 @@ _ldde:
 	pop hl
 	
 _ldbc:
-	defc LENGTH=_ldbc+1
+	.equ LENGTH, _ldbc+1
 	ld bc,0
 	ldir
-	defc ENTRY=done+1
+	.equ ENTRY, done+1
 done:
 	jp 0
 

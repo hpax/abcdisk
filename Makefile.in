@@ -1,8 +1,11 @@
+# Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
+
 MAKEFLAGS	+= Rr
 
 top_srcdir      = @top_srcdir@
 srcdir          = @srcdir@
-VPATH           = @srcdir@
+vpath %.c $(srcdir)
+vpath %.h $(srcdir)
 prefix          = @prefix@
 exec_prefix     = @exec_prefix@
 bindir          = @bindir@
@@ -10,10 +13,11 @@ mandir          = @mandir@
 datarootdir     = @datarootdir@
 
 CC		= @CC@
-CPPFLAGS	= @CPPFLAGS@ @DEFS@ -I.
+CPPFLAGS	= @CPPFLAGS@ @DEFS@ -I. -I$(srcdir)
 CFLAGS		= $(CPPFLAGS) @CFLAGS@
 LDFLAGS		= $(CFLAGS) @LDFLAGS@
 AR		= @AR@
+RANLIB		= @RANLIB@
 LIBS		= @LIBS@
 
 AS_FOR_TARGET	   = @AS_FOR_TARGET@
@@ -26,7 +30,6 @@ AR_FOR_TARGET      = @AR_FOR_TARGET@
 MKDIR		= @MKDIR_P@
 PERL		= perl
 RM_F		= rm -f
-Z80ASM          = @Z80ASM@
 INSTALL         = @INSTALL@
 INSTALL_PROGRAM	= @INSTALL_PROGRAM@
 INSTALL_DATA	= @INSTALL_DATA@
@@ -44,11 +47,10 @@ EXTRA_PROGS     = @EXTRA_PROGS@
 
 .DELETE_ON_ERROR:
 
-DIRS  = . asmsrc
-
-asmsrc   = $(top_srcdir)/asm/src	# Z80 assembly source code
-asmbuild = asm/build			# Z80 build directory
-asmobj   = asm/obj			# Generated host files
+asmsrc   = $(top_srcdir)/asm/src
+asmbuild = asm/build
+asmobj   = asm/obj
+DIRS     = . clib $(asmobj)
 
 ASM    = $(wildcard $(asmsrc)/*.asm)
 ASMINC = $(wildcard $(asmsrc)/*.inc)
@@ -56,50 +58,54 @@ ASMC   = $(patsubst $(asmsrc)/%.asm,$(asmobj)/%.c,$(ASM))
 ASMH   = $(ASMC:.c=.h)
 ASMO   = $(ASMC:.c=.$(O))
 ASMLIB = $(asmobj)/asm.$(A)
-ASM_LD = $(asmsrc)/z80.ld		# Linker script
+ASM_LD = $(asmsrc)/z80.ld
 MKCSRC = $(asmsrc)/mkcsrc.pl
 
 
 PROGS  = abcwrite abcread deinter abctext $(EXTRA_PROGS)
 EXE    = $(patsubst %,%$(X),$(PROGS))
-HDRS   = $(wildcard *.h)
+HDRS   = $(wildcard $(srcdir)/*.h)
 
 all : $(EXE)
 
-.PHONY: asm
+.PHONY: all asm clean confclean asmclean allclean spotless install
 asm: $(ASMC) $(ASMH)
 
-$(asmbuild) $(asmobj):
+$(asmbuild) $(asmobj) clib:
 	$(MKDIR) '$@'
 
 $(asmbuild)/%.s: $(asmsrc)/%.asm $(ASMINC) | $(asmbuild)
-	$(CC) -D__ASSEMBLER__ -D__Z80__ -I$(asmsrc) -E -o $@ $<
+	$(CC) -E -x assembler-with-cpp -D__Z80__ -I$(asmsrc) -o $@ $<
 
 $(asmbuild)/%.o: $(asmbuild)/%.s
-	$(AS_FOR_TARGET) -aghlms=$*.lst -o $@ $<
+	$(AS_FOR_TARGET) -march=z80 -aghlms=$(@:.o=.lst) -o $@ $<
 
-$(asmbuild)/%.elf: $(asmbuild)/%.o $(Z80_LD)
-	$(LD_FOR_TARGET) -T $(Z80_LD) -o $@ $<
+$(asmbuild)/%.elf: $(asmbuild)/%.o $(ASM_LD)
+	$(LD_FOR_TARGET) -T $(ASM_LD) -o $@ $<
 
 $(asmbuild)/%.bin: $(asmbuild)/%.elf
-	$(OBJCOPY_FOR_TARGET) -O binary -o $< $@
+	$(OBJCOPY_FOR_TARGET) -O binary $< $@
 
 $(asmbuild)/%.sym: $(asmbuild)/%.elf
-	$(NM_FOR_TARGET) -n $< > $@
+	$(NM_FOR_TARGET) -g --defined-only -f posix -n $< > $@
 
 $(asmobj)/%.c $(asmobj)/%.h &: $(asmbuild)/%.bin $(asmbuild)/%.sym \
 	$(MKCSRC) | $(asmobj)
-	$(PERL) $(MKCSRC) $(*F) $*.bin $*.sym $*.c $*.h
+	$(PERL) $(MKCSRC) $* $(asmbuild)/$*.bin $(asmbuild)/$*.sym \
+		$(asmobj)/$*.c $(asmobj)/$*.h
 
-$(asmobj)/%.$(O): $(asmobj)/%.c $(asmobj)/%.h
+$(asmobj)/%.$(O): $(asmobj)/%.c $(asmobj)/%.h | $(asmobj)
+	$(CC) $(CFLAGS) -c -o $@ $<
 
-$(ASMLIB): $(ASMO) $(ASMH)
+$(ASMLIB): $(ASMO) | $(asmobj)
 	$(RM_F) '$@'
-	$(AR) qc '$@'
+	$(AR) qc '$@' $(ASMO)
 	$(RANLIB) '$@'
 
 %.$(O): %.c $(HDRS)
 	$(CC) $(CFLAGS) -c -o $@ $<
+
+clib/dirent.$(O): | clib
 
 abcwrite$(X): abcwrite.$(O) mangle.$(O) util.$(O) formats.$(O) \
 		abcfile.$(O) clib/dirent.$(O)
@@ -129,7 +135,9 @@ bin2abc$(X): bin2abc.$(O) ihex.$(O) abs.$(O) bas.$(O) relocs.$(O) \
 	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
 
 clean:
-	$(RM_F) $(EXE) $(asmbuild)
+	$(RM_F) $(EXE) bin2abc$(X) $(ASMLIB) $(asmbuild)/*.s \
+		$(asmbuild)/*.o $(asmbuild)/*.elf $(asmbuild)/*.bin \
+		$(asmbuild)/*.sym $(asmbuild)/*.lst
 	for d in $(DIRS); do \
 		for e in .$(O) .s .i .bak '~' .lis .lst .def .sym .err; do \
 			$(RM_F) $${d}/*$${e} ; \
@@ -141,7 +149,7 @@ confclean:
 	$(RM_F) config/config.h config.*
 
 asmclean:
-	$(RM_F) $(asmobj)
+	$(RM_F) $(asmobj)/*.c $(asmobj)/*.h
 
 allclean: clean asmclean confclean
 

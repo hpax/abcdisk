@@ -26,7 +26,7 @@ cd "$reldir"/"$pv"
 cd "$pv"
 ./autogen.sh
 ./configure
-make asmsrc
+make asm
 make clean confclean
 cd ..
 tar cvvf "$pv".tar "$pv"
