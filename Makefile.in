@@ -12,6 +12,8 @@ bindir          = @bindir@
 mandir          = @mandir@
 datarootdir     = @datarootdir@
 
+autoconf	= autoconf
+
 CC		= @CC@
 CPPFLAGS	= @CPPFLAGS@ @DEFS@ -I. -I$(srcdir)
 CFLAGS		= $(CPPFLAGS) @CFLAGS@
@@ -30,6 +32,7 @@ AR_FOR_TARGET      = @AR_FOR_TARGET@
 MKDIR		= @MKDIR_P@
 PERL		= perl
 RM_F		= rm -f
+RM_RF		= $(RM_F) -r
 INSTALL         = @INSTALL@
 INSTALL_PROGRAM	= @INSTALL_PROGRAM@
 INSTALL_DATA	= @INSTALL_DATA@
@@ -62,7 +65,7 @@ ASM_LD = $(asmsrc)/z80.ld
 MKCSRC = $(asmsrc)/mkcsrc.pl
 
 
-PROGS  = abcwrite abcread deinter abctext $(EXTRA_PROGS)
+PROGS  = abcwrite abcread deinter abctext bin2abc $(EXTRA_PROGS)
 EXE    = $(patsubst %,%$(X),$(PROGS))
 HDRS   = $(wildcard $(srcdir)/*.h)
 
@@ -134,28 +137,31 @@ bin2abc$(X): bin2abc.$(O) ihex.$(O) abs.$(O) bas.$(O) relocs.$(O) \
 		bac80.$(O) bac800.$(O) mangle.$(O) $(ASMLIB)
 	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
 
+CLEANEXT = .$(O) .o .s .i .bak '~' .lis .lst .def .sym .err
+CLEANPAT = $(patsubst %,*%,$(CLEANEXT)) \\\#*
+
 clean:
-	$(RM_F) $(EXE) bin2abc$(X) $(ASMLIB) $(asmbuild)/*.s \
-		$(asmbuild)/*.o $(asmbuild)/*.elf $(asmbuild)/*.bin \
-		$(asmbuild)/*.sym $(asmbuild)/*.lst
-	for d in $(DIRS); do \
-		for e in .$(O) .s .i .bak '~' .lis .lst .def .sym .err; do \
-			$(RM_F) $${d}/*$${e} ; \
-		done ; \
-		$(RM_F) $${d}/\#* ; \
+	-$(RM_F) $(EXE) $(ASMLIB)
+	-for d in $(DIRS); do \
+		test -d $${d} && $(RM_F) $(CLEANPAT) ; \
 	done
 
 confclean:
-	$(RM_F) config/config.h config.*
+	-$(SHELL) $(autoconf)/clean.sh 2>/dev/null || true
+
+confcleaner: confclean
+	-$(RM_F) configure \
+		$(autoconf)/aclocal.m4 \
+		$(autoconf)/clean.sh \
+		config/config.h.in \
+		config/unconfig.h
 
 asmclean:
-	$(RM_F) $(asmobj)/*.c $(asmobj)/*.h
+	-$(RM_RF) $(asmobj) $(asmbuild)
 
 allclean: clean asmclean confclean
 
-spotless: allclean confclean
-	$(RM_F) config/configure config/aclocal.m4 \
-	      config/config.h.in config/unconfig.h
+spotless: clean asmclean confcleaner
 
 install: all
 	$(INSTALL_PROGRAM) $(EXE) $(bindir)
