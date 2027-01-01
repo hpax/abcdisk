@@ -17,9 +17,6 @@ enum file_type {
     INPUT_IHEX,
     INPUT_ELF
 };
-static const char * const file_types[] = {
-    "any", "binary", "Intel HEX", "ELF"
-};
 
 FILE *open_file(const char *filename, const char *mode)
 {
@@ -95,7 +92,6 @@ static int read_binary(struct bindata *in, FILE *f, uint16_t offset)
 static int read_input(struct bindata *in, const char *filename,
 		      uint16_t offset, enum file_type input)
 {
-    enum file_type istype = INPUT_BINARY;
     uint8_t magic[IHEX_MAGIC_LEN];
     int err;
     size_t hdr;
@@ -111,15 +107,15 @@ static int read_input(struct bindata *in, const char *filename,
     if (!f)
         return -1;
 
-    if (input == INPUT_BINARY) {
-	hdr = 0;
-    } else {
+    if (input == INPUT_AUTO) {
 	hdr = fread(magic, 1, sizeof magic, f);
 
 	if (is_elf(magic, hdr))
-	    istype = INPUT_ELF;
+	    input = INPUT_ELF;
 	else if (is_ihex(magic, hdr))
-	    istype = INPUT_IHEX;
+	    input = INPUT_IHEX;
+	else
+	    input = INPUT_BINARY;
 
 	if (fseek(f, 0, SEEK_SET)) {
 	    fprintf(stderr, "%s: %s: %s\n",
@@ -128,16 +124,6 @@ static int read_input(struct bindata *in, const char *filename,
 	    return -1;
 	}
 	clearerr(f);
-
-	if (input == INPUT_AUTO)
-	    input = istype;
-    }
-
-    if (input != istype) {
-	fprintf(stderr, "%s: %s: not a %s file\n",
-		program_name, filename, file_types[input]);
-	close_file(f);
-	return -1;
     }
 
     if (in->elf || (input == INPUT_ELF && in->inputs)) {
