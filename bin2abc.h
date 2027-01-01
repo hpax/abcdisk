@@ -63,6 +63,10 @@ FILE *open_file(const char *filename, const char *mode);
 int close_file(FILE * f);
 size_t read_file(void *buf, size_t buflen, const char *filename);
 int readihex(struct bindata *in, FILE *f);
+bool is_ihex(const uint8_t *buf, size_t len);
+
+/* A valid Intel hex data line must have a : and at least 10 hex digits */
+#define IHEX_MAGIC_LEN	11
 
 void read_reloc_file(struct bindata *in, const char *filename);
 void push_reloc(struct bindata *in, uint16_t reloc);

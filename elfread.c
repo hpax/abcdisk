@@ -39,7 +39,7 @@ static uint8_t *read_elf_file(FILE *f, size_t *len)
         return NULL;
 
     count = fread(buf, 1, SELFMAG, f);
-    if (count < SELFMAG || memcmp(buf, ELFMAG, SELFMAG))
+    if (!is_elf(buf, count))
 	return NULL;
 
     *len = count;

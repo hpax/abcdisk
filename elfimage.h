@@ -6,6 +6,7 @@
 #define ELFIMAGE_H
 
 #include "bin2abc.h"
+#include "elf/elf32.h"
 
 #define ELF_RESIDENT 0
 #define ELF_WRITABLE 1
@@ -38,5 +39,13 @@ struct elf_image {
 int read_z80_elf(struct bindata *in, FILE *f);
 int elf_bac_payload(struct bindata *in, bool abc800, uint8_t **payload,
 		    size_t *size, unsigned int *entry);
+
+static inline bool is_elf(const uint8_t *buf, size_t len)
+{
+    if (len < SELFMAG)
+	return false;
+
+    return !memcmp(buf, ELFMAG, SELFMAG);
+}
 
 #endif

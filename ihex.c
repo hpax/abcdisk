@@ -6,13 +6,35 @@
 
 static int hexval(unsigned char c)
 {
-    if (!isxdigit(c))
-        return -1;
+    unsigned int v;
 
-    c &= 0x4f;
-    if (c > 9)
-        c -= ('A' - 10);
-    return c;
+    v = c - '0';
+    if (v < 10)
+	return v;
+
+    c |= 0x20;
+    v = c - 'a';
+    if (v < 6)
+	return v + 10;
+
+    return -1;
+}
+
+bool is_ihex(const uint8_t *buf, size_t len)
+{
+    size_t i;
+
+    if (len < IHEX_MAGIC_LEN)
+	return false;
+
+    if (buf[0] != ':')
+	return false;
+
+    for (i = 1; i < IHEX_MAGIC_LEN; i++)
+	if (hexval(buf[i]) < 0)
+	    return false;
+
+    return true;
 }
 
 static long gethex(char **pp, uint8_t * csum, int bytes)

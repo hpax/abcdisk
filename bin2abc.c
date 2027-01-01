@@ -92,20 +92,11 @@ static int read_binary(struct bindata *in, FILE *f, uint16_t offset)
     return offset + n;
 }
 
-static bool is_hex(const uint8_t *p, size_t len)
-{
-    while (len--) {
-	if (!isxdigit(*p++))
-	    return false;
-    }
-    return true;
-}
-
 static int read_input(struct bindata *in, const char *filename,
 		      uint16_t offset, enum file_type input)
 {
     enum file_type istype = INPUT_BINARY;
-    uint8_t magic[9];
+    uint8_t magic[IHEX_MAGIC_LEN];
     int err;
     size_t hdr;
     FILE *f;
@@ -124,11 +115,11 @@ static int read_input(struct bindata *in, const char *filename,
 	hdr = 0;
     } else {
 	hdr = fread(magic, 1, sizeof magic, f);
-	if (hdr >= SELFMAG && !memcmp(magic, ELFMAG, sizeof magic)) {
+
+	if (is_elf(magic, hdr))
 	    istype = INPUT_ELF;
-	} else if (hdr >= 9 && magic[0] == ':' && is_hex(magic+1, 8)) {
+	else if (is_ihex(magic, hdr))
 	    istype = INPUT_IHEX;
-	}
 
 	if (fseek(f, 0, SEEK_SET)) {
 	    fprintf(stderr, "%s: %s: %s\n",
