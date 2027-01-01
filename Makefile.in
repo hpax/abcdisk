@@ -126,8 +126,10 @@ clib/dirent.$(O): | clib
 
 clib/strdup.$(O): | clib
 
-%$(X): %.$(O) $(ABCLIB) $(ASMLIB)
+%$(X): %.$(O) $(ABCLIB)
 	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
+
+bin2abc$(X): $(ASMLIB)
 
 bac80.$(O) bac800.$(O) elfbac.$(O): $(ASMH)
 bac80.$(O) elfbac.$(O): $(asmsrc)/elfload.inc
