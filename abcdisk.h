@@ -23,7 +23,7 @@
  * Windows has a different signature for mkdir(), but fortunately also
  * has an alias _mkdir() to look for...
  */
-#ifdef HAVE__MKDIR
+#ifdef _WIN32
 # define make_dir(x) _mkdir(x)
 #else
 # define make_dir(x) mkdir((x), 0777)

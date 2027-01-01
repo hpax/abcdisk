@@ -94,7 +94,6 @@ dnl Newer versions of POSIX have this
 AC_CHECK_TYPES(mode_t)
 
 dnl Windows directory handling
-AC_CHECK_FUNCS(_mkdir)
 AC_CHECK_FUNCS([_findfirst _findfirst64])
 
 dnl Math
