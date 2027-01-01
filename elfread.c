@@ -29,23 +29,19 @@ static bool within(size_t len, size_t offset, size_t size)
     return offset <= len && size <= len - offset;
 }
 
-static uint8_t *read_elf_file(FILE *f, size_t *len)
+static uint8_t *read_elf_file(FILE *f, const uint8_t magic[SELFMAG], size_t *len)
 {
     size_t cap = 4096;
     uint8_t *buf = malloc(cap);
-    size_t count;
 
     if (!buf)
         return NULL;
 
-    count = fread(buf, 1, SELFMAG, f);
-    if (!is_elf(buf, count))
-	return NULL;
-
-    *len = count;
+    memcpy(buf, magic, SELFMAG);
+    *len = SELFMAG;
 
     for (;;) {
-        count = fread(buf + *len, 1, cap - *len, f);
+        size_t count = fread(buf + *len, 1, cap - *len, f);
 
         *len += count;
         if (*len < cap) {
@@ -295,8 +291,9 @@ out:
 
 int read_z80_elf(struct bindata *in, FILE *f)
 {
+    uint8_t magic[SELFMAG];
+    uint8_t *buf = NULL;
     size_t len;
-    uint8_t *buf = read_elf_file(f, &len);
     struct elf_image *image = NULL;
     struct section *sections = NULL;
     uint32_t shoff, entry;
@@ -304,9 +301,18 @@ int read_z80_elf(struct bindata *in, FILE *f)
     const char *error = "invalid or unsupported Z80 ELF executable";
     const char *name = in->filename;
 
+    len = fread(magic, 1, sizeof magic, f);
+    if (ferror(f)) {
+        error = strerror(errno);
+        goto fail;
+    }
+    if (!is_elf(magic, len))
+        goto fail;
+
+    buf = read_elf_file(f, magic, &len);
     if (!buf) {
-        fprintf(stderr, "%s: %s: %s\n", program_name, name, strerror(errno));
-        return -1;
+        error = strerror(errno);
+        goto fail;
     }
     if (len < sizeof(Elf32_Ehdr) ||
         buf[EI_CLASS] != ELFCLASS32 || buf[EI_DATA] != ELFDATA2LSB ||
