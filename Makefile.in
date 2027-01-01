@@ -108,25 +108,25 @@ $(ASMLIB): $(ASMO) | $(asmobj)
 %.$(O): %.c $(HDRS)
 	$(CC) $(CFLAGS) -c -o $@ $<
 
+LIBOBJ = mangle.$(O) unmangle.$(O) \
+	util.$(O) formats.$(O) abcfile.$(O) \
+	ihex.$(O) abs.$(O) bas.$(O) relocs.$(O) \
+	elfread.$(O) elfbac.$(O) \
+	bac80.$(O) bac800.$(O) \
+	clib/dirent.$(O) clib/strdup.$(O)
+
+ABCLIB = abclib.$(A)
+
+$(ABCLIB): $(LIBOBJ)
+	$(RM_F) '$@'
+	$(AR) qc '$@' $(LIBOBJ)
+	$(RANLIB) '$@'
+
 clib/dirent.$(O): | clib
 
-abcwrite$(X): abcwrite.$(O) mangle.$(O) util.$(O) formats.$(O) \
-		abcfile.$(O) clib/dirent.$(O)
-	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
+clib/strdup.$(O): | clib
 
-abcread$(X): abcread.$(O) unmangle.$(O) util.$(O) formats.$(O)
-	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
-
-abctext$(X): abctext.$(O)
-	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
-
-deinter$(X): deinter.$(O) util.$(O)
-	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
-
-casdecode$(X): casdecode.$(O) unmangle.$(O)
-	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
-
-casencode$(X): casencode.$(O) mangle.$(O) unmangle.$(O) abcfile.$(O) util.$(O)
+%$(X): %.$(O) $(ABCLIB) $(ASMLIB)
 	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
 
 $(asmbuild)/bac80elf.s $(asmbuild)/bac800elf.s: $(asmsrc)/reloc2.asm

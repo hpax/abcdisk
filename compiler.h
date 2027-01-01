@@ -23,6 +23,7 @@
 
 /* These header files should pretty much always be included... */
 #include <assert.h>
+#include <ctype.h>
 #include <stddef.h>
 #include <stdlib.h>
 #include <stdarg.h>
@@ -97,6 +98,13 @@ static inline void *mempcpy(void *dest, const void *src, size_t n)
     memcpy(dest, src, n);
     return (char *)dest + n;
 }
+#endif
+
+/*
+ * strdup()
+ */
+#ifndef HAVE_STRDUP
+extern char *strdup(const char *);
 #endif
 
 /*
