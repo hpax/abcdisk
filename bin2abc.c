@@ -81,7 +81,7 @@ static int read_binary(struct bindata *in, FILE *f, uint16_t offset)
     size_t i, n;
 
     n = fread(in->data + offset, 1, MAX_ADDR - offset, f);
-    if (close_file(f)) {
+    if (ferror(f)) {
 	fprintf(stderr, "%s: %s: binary read failed\n",
 		program_name, in->filename);
 	return -1;
