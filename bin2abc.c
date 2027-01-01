@@ -3,10 +3,13 @@
  *
  * Convert a binary file either in binary or ith format to an ABC80/800
  * .bac, .abs, or .bas (POKE) file.
+ * Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
  */
 
 #include "abcdisk.h"
 #include "bin2abc.h"
+#include "elfimage.h"
+#include "elf/elfcommon.h"
 
 FILE *open_file(const char *filename, const char *mode)
 {
@@ -14,6 +17,12 @@ FILE *open_file(const char *filename, const char *mode)
 
     if (is_stdio(filename)) {
         f = (mode[0] == 'w') ? stdout : stdin;
+#ifdef _O_BINARY
+        if (strchr(mode, 'b') && _setmode(_fileno(f), _O_BINARY) < 0) {
+            perror(mode[0] == 'w' ? "stdout" : "stdin");
+            return NULL;
+        }
+#endif
     } else {
         f = fopen(filename, mode);
         if (!f) {
@@ -58,14 +67,36 @@ size_t read_file(void *buf, size_t buflen, const char *filename)
 }
 
 static int read_binary(struct bindata *in, const char *filename,
-		       uint16_t offset)
+                       uint16_t offset, bool detect_elf, bool first)
 {
-    size_t i, n;
+    uint8_t magic[SELFMAG];
+    size_t i, n, hdr;
+    FILE *f = open_file(filename, "rb");
 
-    n = read_file(in->data + offset, MAX_ADDR - offset, filename);
-    if (!n)
+    if (!f)
         return -1;
+    hdr = fread(magic, 1, sizeof magic, f);
+    if (detect_elf && hdr == sizeof magic && !memcmp(magic, ELFMAG, sizeof magic)) {
+        int err;
 
+        if (!first) {
+            fprintf(stderr, "%s: %s: ELF must be the only input file\n",
+                    program_name, filename);
+            close_file(f);
+            return -1;
+        }
+        err = read_z80_elf(in, f, filename);
+        return close_file(f) ? -1 : err;
+    }
+
+    if (hdr > (size_t)(MAX_ADDR - offset))
+        hdr = MAX_ADDR - offset;
+    memcpy(in->data + offset, magic, hdr);
+    n = hdr + fread(in->data + offset + hdr, 1, MAX_ADDR - offset - hdr, f);
+    if (close_file(f)) {
+        fprintf(stderr, "%s: %s: binary read failed\n", program_name, filename);
+        return -1;
+    }
     for (i = offset; i < offset + n; i++)
         in->isset[i] = true;
 
@@ -229,6 +260,7 @@ static noreturn_func void help(void)
 {
     printf("abcdisk %s\n", VERSION);
     printf("Usage: %s [options...] inputfiles...\n"
+           "  A single Z80 ELF executable linked with -q is detected automatically.\n"
            "Options:\n"
            "  -1, --bac80       generate a .bac file for ABC80\n"
            "  -2, --bac800      generate a .bac file for ABC800\n"
@@ -238,7 +270,8 @@ static noreturn_func void help(void)
            "  -a, --abs         generate an .abs file\n"
            "  -o, --output ...  send output to a file instead of stdout\n"
            "  -r, --reloc ...   read a relocation file (.reloc from z80asm)\n"
-           "  -b, --binary      input files are binary\n"
+           "      --elf-pic     allow a movable ELF with no retained relocations\n"
+           "  -b, --binary      force raw binary input (disable ELF detection)\n"
            "  -i, --ihex        input files are in Intel hex format\n"
            "  -d, --driver      generate .bac files suitable for device drivers\n"
            "  -D, --app         generate .bac files suitable for applications\n"
@@ -265,14 +298,15 @@ enum output {
 
 int main(int argc, char *argv[])
 {
-    bool ihex = false;
+    enum { INPUT_AUTO, INPUT_BINARY, INPUT_IHEX } input = INPUT_AUTO;
     char **option, *optstr, optchr;
     enum output output = OUT_BAC80;
     int bss = 0;
     const char *outputfile = NULL;
     bool patch_mode = false;
     FILE *out;
-    int nextloadaddr;
+    int nextloadaddr, inputs = 0;
+    bool explicit_origin = false, explicit_entry = false, explicit_bss = false;
     int firstaddr, lastaddr, i, ez;
     int err = 0;
     struct bindata *in;
@@ -294,7 +328,7 @@ int main(int argc, char *argv[])
 
     option = &argv[1];
     while ((optstr = *option++) != NULL) {
-        if (optstr[0] == '-') {
+        if (optstr[0] == '-' && optstr[1]) {
             optstr++;
             optchr = *optstr++;
 
@@ -310,14 +344,17 @@ int main(int argc, char *argv[])
 		    output = OUT_BAS;
                 } else if (!strcmp(optstr, "reloc")) {
 		    read_reloc_file(in, LONG_ARG());
+                } else if (!strcmp(optstr, "elf-pic")) {
+                    in->elf_pic = true;
                 } else if (!strcmp(optstr, "ihex") ||
                            !strcmp(optstr, "ith") ||
                            !strcmp(optstr, "intel") || !strcmp(optstr, "hex")) {
-                    ihex = true;
+                    input = INPUT_IHEX;
                 } else if (!strcmp(optstr, "binary")) {
-                    ihex = false;
+                    input = INPUT_BINARY;
                 } else if (!strcmp(optstr, "entry")) {
                     in->entrypoint = intarg(LONG_ARG());
+                    explicit_entry = true;
                 } else if (!strcmp(optstr, "driver") ||
                            !strcmp(optstr, "no-app")) {
                     in->driver = true;
@@ -344,13 +381,15 @@ int main(int argc, char *argv[])
                 } else if (!strcmp(optstr, "start") ||
                            !strcmp(optstr, "origin")) {
 		    nextloadaddr = intarg(LONG_ARG());
+		    explicit_origin = true;
 		    if (in->origin == -1 || nextloadaddr < in->origin)
 			in->origin = nextloadaddr;
-                } else if (!strcmp(optstr, "entry") ||
-                           !strcmp(optstr, "entrypoint")) {
+                } else if (!strcmp(optstr, "entrypoint")) {
                     in->entrypoint = intarg(LONG_ARG());
+                    explicit_entry = true;
                 } else if (!strcmp(optstr, "bss") || !strcmp(optstr, "zero")) {
                     bss += intarg(LONG_ARG());
+                    explicit_bss = true;
 		} else if (!strcmp(optstr, "firstline")) {
 		    in->firstline = intarg(LONG_ARG());
 		} else if (!strcmp(optstr, "subroutine")) {
@@ -382,19 +421,21 @@ int main(int argc, char *argv[])
 			output = OUT_BAS;
 			break;
                     case 'i':
-                        ihex = true;
+                        input = INPUT_IHEX;
                         break;
                     case 'b':
-                        ihex = false;
+                        input = INPUT_BINARY;
                         break;
                     case 'r':
                         read_reloc_file(in, SHORT_ARG());
                         break;
                     case 'e':
                         in->entrypoint = intarg(SHORT_ARG());
+                        explicit_entry = true;
                         break;
                     case 's':
                         nextloadaddr = intarg(SHORT_ARG());
+                        explicit_origin = true;
 			if (in->origin == -1 || nextloadaddr < in->origin)
 			    in->origin = nextloadaddr;
                         break;
@@ -427,6 +468,7 @@ int main(int argc, char *argv[])
 			break;
                     case 'z':
                         bss += intarg(SHORT_ARG());
+                        explicit_bss = true;
                         break;
                     case 'h':
                         help();
@@ -446,10 +488,19 @@ int main(int argc, char *argv[])
 		patch_chain(optstr, chainfile(in->chain, in->driver));
 	    } else {
 		/* Read input file */
-		if (ihex)
+                if (in->elf) {
+                    fprintf(stderr, "%s: ELF must be the only input file\n",
+                            program_name);
+                    return 1;
+                }
+		if (input == INPUT_IHEX)
 		    nextloadaddr = readihex(in, optstr);
 		else
-		    nextloadaddr = read_binary(in, optstr, nextloadaddr);
+		    nextloadaddr = read_binary(in, optstr, nextloadaddr,
+                                               input == INPUT_AUTO, !inputs);
+                if (nextloadaddr < 0)
+                    return 1;
+                inputs++;
 	    }
         }
     }
@@ -458,6 +509,15 @@ int main(int argc, char *argv[])
 	return 0;
 
     in->chain = chainfile(in->chain, in->driver);
+
+    if (in->elf) {
+        if (in->relocs || explicit_bss || explicit_origin || explicit_entry) {
+            fprintf(stderr, "%s: ELF supplies its own origin, entry, BSS and relocations\n",
+                    program_name);
+            return 1;
+        }
+        goto write_output;
+    }
 
     /* Find the first and last addresses in the data array */
     firstaddr = -1;
@@ -513,6 +573,7 @@ int main(int argc, char *argv[])
     }
     in->endzero = ez;
 
+write_output:
     out = open_file(outputfile, "wb");
     if (!out) {
         fprintf(stderr, "%s: %s: %s\n", program_name, outputfile,
@@ -540,6 +601,10 @@ int main(int argc, char *argv[])
 
     err |= close_file(out);
 
+    if (in->elf) {
+        free(in->elf->patches);
+        free(in->elf);
+    }
     if (err && !is_stdio(outputfile)) {
 	if (errno)
 	    fprintf(stderr, "%s: %s: %s\n", program_name, outputfile,

@@ -7,6 +7,8 @@
  * Input available to output formats. Not all of them are relevant to
  * all output formats.
  */
+struct elf_image;
+
 struct bindata {
     uint8_t *data;	 	/* The actual data buffer */
     bool *isset;		/* Bytes actually written to */
@@ -22,6 +24,8 @@ struct bindata {
     bool subroutine;		/* Generate a subroutine for GOSUB */
     bool driver;		/* Options suitable for a driver? */
     bool catch;			/* Catch ON ERROR GOTO (BAC format)? */
+    bool elf_pic;		/* Explicitly allow ELF without retained relocs */
+    struct elf_image *elf;
     const char *chain;		/* Filename for chaining */
 };
 

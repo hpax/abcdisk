@@ -1,9 +1,14 @@
+/* Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com> */
+
 #include "abcdisk.h"
 #include "bin2abc.h"
+#include "elfimage.h"
+#include "asm/src/elfload.inc"
 #include <asm/obj/bac80.h>
 #include <asm/obj/bac80r.h>
 #include <asm/obj/bac80rz.h>
 #include <asm/obj/onerr80.h>
+#include <asm/obj/bac80boot.h>
 
 #define BLKSIZE	253
 
@@ -187,6 +192,42 @@ static const uint8_t stop_stmt[] = {
     0x86, 0x89			/* BASIC bytecode for STOP */
 };
 
+/* 1 IF CALL(address%,ERRCODE) THEN END, followed by the BASIC end marker. */
+static const uint8_t elf_restart80[ELF80_RESTART_SIZE] = {
+    18, 1, 0, 0x88, 0xc7, 0, 0, 0xcd, 0x3c, 0xcf, 0x3a, 0xba,
+    0xbd, 0x87, 3, 0x86, 0x8a, 0x0d, 0x01
+};
+
+static int write_elf_bac80(FILE *out, struct bindata *in)
+{
+    struct basic_block blk = { 0 };
+    uint8_t boot[sizeof bac80boot_bin], prefix[sizeof run_prefix];
+    uint8_t *payload;
+    unsigned int entry;
+    size_t size;
+
+    if (elf_bac_payload(in, false, &payload, &size, &entry))
+        return -1;
+    memcpy(boot, bac80boot_bin, sizeof boot);
+    memcpy(prefix, run_prefix, sizeof prefix);
+    set16(boot + bac80boot_SYM_ENTRY, entry);
+    set16(prefix + RUN_CALL_OFFSET, 1 + sizeof boot - bac80boot_SYM__start);
+    embed_name(prefix + RUN_CHAIN_OFFSET, CHAIN_LEN, in->chain);
+
+    blk.out = out;
+    blk.data[0] = 0x82;
+    blk.bytes = 1;
+    bacstmt(&blk, prefix, sizeof prefix);
+    stringdata(&blk, elf_restart80, sizeof elf_restart80);
+    stringdata(&blk, payload, size);
+    stringdata(&blk, (const uint8_t *)"\1", 1);
+    bacstmt(&blk, stop_stmt, sizeof stop_stmt);
+    bacstmt(&blk, boot, sizeof boot);
+    writeblock(&blk, true);
+    free(payload);
+    return 0;
+}
+
 /*
  * Main routine
  */
@@ -201,6 +242,9 @@ int writebac80(FILE *out, struct bindata *in)
     uint8_t *pfxend = restart_prefix;
     int pfxlen = 0;
     int datalen = in->datalen;
+
+    if (in->elf)
+        return write_elf_bac80(out, in);
 
     memset(&blk, 0, sizeof blk);
     blk.data[0] = 0x82;         /* Program start marker, not in memory */

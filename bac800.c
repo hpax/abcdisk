@@ -1,20 +1,51 @@
+/* Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com> */
+
 #include "abcdisk.h"
 #include "bin2abc.h"
+#include "elfimage.h"
 #include <asm/obj/bac800.h>
 #include <asm/obj/bac800d.h>
 #include <asm/obj/bac800a.h>
+#include <asm/obj/bac800elf.h>
 
 /* This trailer simply means "this program has no long variable names */
 static const uint8_t trailer[] = {
     0x00, 0x00, 0x00, 0x00, 0xff, 0xfb, 0xff
 };
 
+static void finish_bac800(FILE *out, size_t size)
+{
+    size_t padding = 252 - (size + sizeof trailer - 1) % 253;
+
+    fwrite(trailer, 1, sizeof trailer, out);
+    while (padding--)
+        putc(0, out);
+}
+
+static int write_elf_bac800(FILE *out, struct bindata *in)
+{
+    uint8_t *payload;
+    size_t size;
+
+    if (elf_bac_payload(in, true, &payload, &size, NULL))
+        return -1;
+    set16(payload + bac800elf_SYM_PRGSZ, size + sizeof trailer);
+    embed_name(payload + bac800elf_SYM_b_chainstr, CHAIN_LEN,
+               in->chain[0] ? in->chain : "NUL:");
+    fwrite(payload, 1, size, out);
+    finish_bac800(out, size);
+    free(payload);
+    return 0;
+}
+
 int writebac800(FILE *out, struct bindata *in)
 {
     uint8_t *loader;
     int loaderlen, reloclen;
-    int padding;
     const char *chain;
+
+    if (in->elf)
+        return write_elf_bac800(out, in);
 
     if (!in->relocs && !in->origin) {
 	/*
@@ -77,13 +108,7 @@ int writebac800(FILE *out, struct bindata *in)
     if (reloclen)
 	fwrite(in->packed_relocs, 1, reloclen, out);
     fwrite(in->data + in->origin, 1, in->datalen, out);
-    fwrite(trailer, 1, sizeof trailer, out);
-
-    /* Pad to the end of a 253-byte sector */
-    padding = 252 - (loaderlen + reloclen + in->datalen +
-		     sizeof trailer - 1) % 253;
-    while (padding--)
-        putc(0, out);
+    finish_bac800(out, loaderlen + reloclen + in->datalen);
 
     return 0;
 }
