@@ -142,7 +142,7 @@ CLEANEXT = .$(O) .o .s .i .bak '~' .lis .lst .def .sym .err
 CLEANPAT = $(patsubst %,*%,$(CLEANEXT)) \\\#*
 
 clean:
-	-$(RM_F) $(EXE) $(ASMLIB)
+	-$(RM_F) $(EXE) $(ABCLIB) $(ASMLIB)
 	-for d in $(DIRS); do \
 		test -d $${d} && $(RM_F) $(CLEANPAT) ; \
 	done
