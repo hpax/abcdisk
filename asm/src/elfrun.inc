@@ -289,7 +289,7 @@
 	ret
 
 #define ELF_RELOC_EMBEDDED 1
-#include "reloc2.asm"
+#include "reloc2.inc"
 
 	.globl params
 params:

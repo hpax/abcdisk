@@ -129,8 +129,6 @@ clib/strdup.$(O): | clib
 %$(X): %.$(O) $(ABCLIB) $(ASMLIB)
 	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
 
-$(asmbuild)/bac80elf.s $(asmbuild)/bac800elf.s: $(asmsrc)/reloc2.asm
-
 bac80.$(O) bac800.$(O) elfbac.$(O): $(ASMH)
 bac80.$(O) elfbac.$(O): $(asmsrc)/elfload.inc
 bin2abc.$(O) elfread.$(O): $(wildcard $(srcdir)/elf/*.h)
