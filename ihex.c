@@ -126,17 +126,12 @@ fail:
     return -1;
 }
 
-int readihex(struct bindata *in, const char *filename)
+int readihex(struct bindata *in, FILE *f)
 {
     char buffer[MAXLINE];
-    FILE *f;
     unsigned int line = 0;
     int err = 0;
     int entry = -1;
-
-    f = open_file(filename, "rt");
-    if (!f)
-        return -1;
 
     while (fgets(buffer, sizeof buffer, f)) {
         line++;
@@ -151,12 +146,10 @@ int readihex(struct bindata *in, const char *filename)
             break;              /* End of file */
         } else if (err < 0) {
             fprintf(stderr, "%s: %s:%u: invalid Intel hex line format\n",
-                    program_name, filename, line);
+                    program_name, in->filename, line);
 	    break;
         }
     }
-    err |= close_file(f);
-
     if (!err && in->entrypoint < 0)
 	in->entrypoint = entry;
 

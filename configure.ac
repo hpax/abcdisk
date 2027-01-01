@@ -81,6 +81,7 @@ AC_CHECK_HEADERS(windows.h)
 AC_CHECK_HEADERS(direct.h)
 
 dnl Useful functions...
+AC_CHECK_FUNCS(strdup)
 AC_CHECK_FUNCS(mempcpy)
 
 dnl These types are POSIX-specific, and Windows does it differently...

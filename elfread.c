@@ -33,14 +33,19 @@ static uint8_t *read_elf_file(FILE *f, size_t *len)
 {
     size_t cap = 4096;
     uint8_t *buf = malloc(cap);
+    size_t count;
 
     if (!buf)
         return NULL;
-    memcpy(buf, ELFMAG, SELFMAG);
-    *len = SELFMAG;
+
+    count = fread(buf, 1, SELFMAG, f);
+    if (count < SELFMAG || memcmp(buf, ELFMAG, SELFMAG))
+	return NULL;
+
+    *len = count;
 
     for (;;) {
-        size_t count = fread(buf + *len, 1, cap - *len, f);
+        count = fread(buf + *len, 1, cap - *len, f);
 
         *len += count;
         if (*len < cap) {
@@ -288,7 +293,7 @@ out:
     return ok;
 }
 
-int read_z80_elf(struct bindata *in, FILE *f, const char *name)
+int read_z80_elf(struct bindata *in, FILE *f)
 {
     size_t len;
     uint8_t *buf = read_elf_file(f, &len);
@@ -297,6 +302,7 @@ int read_z80_elf(struct bindata *in, FILE *f, const char *name)
     uint32_t shoff, entry;
     unsigned int nsections, i;
     const char *error = "invalid or unsupported Z80 ELF executable";
+    const char *name = in->filename;
 
     if (!buf) {
         fprintf(stderr, "%s: %s: %s\n", program_name, name, strerror(errno));

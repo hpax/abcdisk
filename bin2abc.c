@@ -11,6 +11,16 @@
 #include "elfimage.h"
 #include "elf/elfcommon.h"
 
+enum file_type {
+    INPUT_AUTO,
+    INPUT_BINARY,
+    INPUT_IHEX,
+    INPUT_ELF
+};
+static const char * const file_types[] = {
+    "any", "binary", "Intel HEX", "ELF"
+};
+
 FILE *open_file(const char *filename, const char *mode)
 {
     FILE *f;
@@ -66,41 +76,104 @@ size_t read_file(void *buf, size_t buflen, const char *filename)
     return n;
 }
 
-static int read_binary(struct bindata *in, const char *filename,
-                       uint16_t offset, bool detect_elf, bool first)
+static int read_binary(struct bindata *in, FILE *f, uint16_t offset)
 {
-    uint8_t magic[SELFMAG];
-    size_t i, n, hdr;
-    FILE *f = open_file(filename, "rb");
+    size_t i, n;
 
-    if (!f)
-        return -1;
-    hdr = fread(magic, 1, sizeof magic, f);
-    if (detect_elf && hdr == sizeof magic && !memcmp(magic, ELFMAG, sizeof magic)) {
-        int err;
-
-        if (!first) {
-            fprintf(stderr, "%s: %s: ELF must be the only input file\n",
-                    program_name, filename);
-            close_file(f);
-            return -1;
-        }
-        err = read_z80_elf(in, f, filename);
-        return close_file(f) ? -1 : err;
-    }
-
-    if (hdr > (size_t)(MAX_ADDR - offset))
-        hdr = MAX_ADDR - offset;
-    memcpy(in->data + offset, magic, hdr);
-    n = hdr + fread(in->data + offset + hdr, 1, MAX_ADDR - offset - hdr, f);
+    n = fread(in->data + offset, 1, MAX_ADDR - offset, f);
     if (close_file(f)) {
-        fprintf(stderr, "%s: %s: binary read failed\n", program_name, filename);
-        return -1;
+	fprintf(stderr, "%s: %s: binary read failed\n",
+		program_name, in->filename);
+	return -1;
     }
     for (i = offset; i < offset + n; i++)
-        in->isset[i] = true;
+	in->isset[i] = true;
 
     return offset + n;
+}
+
+static bool is_hex(const uint8_t *p, size_t len)
+{
+    while (len--) {
+	if (!isxdigit(*p++))
+	    return false;
+    }
+    return true;
+}
+
+static int read_input(struct bindata *in, const char *filename,
+		      uint16_t offset, enum file_type input)
+{
+    enum file_type istype = INPUT_BINARY;
+    uint8_t magic[9];
+    int err;
+    size_t hdr;
+    FILE *f;
+
+    if (in->filename) {
+	free((void *)in->filename);
+	in->filename = NULL;
+    }
+    in->filename = strdup(filename);
+
+    f = open_file(filename, "rb");
+    if (!f)
+        return -1;
+
+    if (input == INPUT_BINARY) {
+	hdr = 0;
+    } else {
+	hdr = fread(magic, 1, sizeof magic, f);
+	if (hdr >= SELFMAG && !memcmp(magic, ELFMAG, sizeof magic)) {
+	    istype = INPUT_ELF;
+	} else if (hdr >= 9 && magic[0] == ':' && is_hex(magic+1, 8)) {
+	    istype = INPUT_IHEX;
+	}
+
+	if (fseek(f, 0, SEEK_SET)) {
+	    fprintf(stderr, "%s: %s: %s\n",
+		    program_name, filename, strerror(errno));
+	    close_file(f);
+	    return -1;
+	}
+	clearerr(f);
+
+	if (input == INPUT_AUTO)
+	    input = istype;
+    }
+
+    if (input != istype) {
+	fprintf(stderr, "%s: %s: not a %s file\n",
+		program_name, filename, file_types[input]);
+	close_file(f);
+	return -1;
+    }
+
+    if (in->elf || (input == INPUT_ELF && in->inputs)) {
+	fprintf(stderr, "%s: ELF must be the only input file\n",
+		program_name);
+	close_file(f);
+	return -1;
+    }
+
+    in->inputs++;
+
+    switch (input) {
+    case INPUT_BINARY:
+	err = read_binary(in, f, offset);
+	break;
+    case INPUT_ELF:
+	err = read_z80_elf(in, f);
+	break;
+    case INPUT_IHEX:
+	err = readihex(in, f);
+	break;
+    default:
+	abort();
+	break;
+    }
+
+    return close_file(f) ? -1 : err;
 }
 
 #define CHAIN_LEN 16
@@ -273,6 +346,7 @@ static noreturn_func void help(void)
            "      --elf-pic     allow a movable ELF with no retained relocations\n"
            "  -b, --binary      force raw binary input (disable ELF detection)\n"
            "  -i, --ihex        input files are in Intel hex format\n"
+	   "  -E, --elf         input files are in ELF format\n"
            "  -d, --driver      generate .bac files suitable for device drivers\n"
            "  -D, --app         generate .bac files suitable for applications\n"
 	   "  -k, --catch       restart program on ON ERROR GOTO-capable error\n"
@@ -298,14 +372,14 @@ enum output {
 
 int main(int argc, char *argv[])
 {
-    enum { INPUT_AUTO, INPUT_BINARY, INPUT_IHEX } input = INPUT_AUTO;
+    enum file_type input = INPUT_AUTO;
     char **option, *optstr, optchr;
     enum output output = OUT_BAC80;
     int bss = 0;
     const char *outputfile = NULL;
     bool patch_mode = false;
     FILE *out;
-    int nextloadaddr, inputs = 0;
+    int nextloadaddr;
     bool explicit_origin = false, explicit_entry = false, explicit_bss = false;
     int firstaddr, lastaddr, i, ez;
     int err = 0;
@@ -348,10 +422,13 @@ int main(int argc, char *argv[])
                     in->elf_pic = true;
                 } else if (!strcmp(optstr, "ihex") ||
                            !strcmp(optstr, "ith") ||
-                           !strcmp(optstr, "intel") || !strcmp(optstr, "hex")) {
+                           !strcmp(optstr, "intel") ||
+			   !strcmp(optstr, "hex")) {
                     input = INPUT_IHEX;
                 } else if (!strcmp(optstr, "binary")) {
                     input = INPUT_BINARY;
+		} else if (!strcmp(optstr, "elf")) {
+		    input = INPUT_ELF;
                 } else if (!strcmp(optstr, "entry")) {
                     in->entrypoint = intarg(LONG_ARG());
                     explicit_entry = true;
@@ -426,6 +503,9 @@ int main(int argc, char *argv[])
                     case 'b':
                         input = INPUT_BINARY;
                         break;
+		    case 'E':
+			input = INPUT_ELF;
+			break;
                     case 'r':
                         read_reloc_file(in, SHORT_ARG());
                         break;
@@ -488,19 +568,10 @@ int main(int argc, char *argv[])
 		patch_chain(optstr, chainfile(in->chain, in->driver));
 	    } else {
 		/* Read input file */
-                if (in->elf) {
-                    fprintf(stderr, "%s: ELF must be the only input file\n",
-                            program_name);
-                    return 1;
-                }
-		if (input == INPUT_IHEX)
-		    nextloadaddr = readihex(in, optstr);
-		else
-		    nextloadaddr = read_binary(in, optstr, nextloadaddr,
-                                               input == INPUT_AUTO, !inputs);
+		nextloadaddr = read_input(in, optstr, nextloadaddr, input);
                 if (nextloadaddr < 0)
                     return 1;
-                inputs++;
+		in->inputs++;
 	    }
         }
     }

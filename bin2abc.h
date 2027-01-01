@@ -10,7 +10,7 @@
 struct elf_image;
 
 struct bindata {
-    uint8_t *data;	 	/* The actual data buffer */
+    uint8_t *data;		/* The actual data buffer */
     bool *isset;		/* Bytes actually written to */
     uint16_t *relocs;		/* Relocations (NULL for non-relocatable) */
     uint8_t *packed_relocs;	/* Packed relocations buffer */
@@ -21,12 +21,14 @@ struct bindata {
     int firstline;		/* Line number to start at */
     int nrelocs;		/* Number of relocations */
     int packed_relocs_len;	/* Length of packed relocations */
+    int inputs;			/* Number of input files read */
     bool subroutine;		/* Generate a subroutine for GOSUB */
     bool driver;		/* Options suitable for a driver? */
     bool catch;			/* Catch ON ERROR GOTO (BAC format)? */
     bool elf_pic;		/* Explicitly allow ELF without retained relocs */
     struct elf_image *elf;
-    const char *chain;		/* Filename for chaining */
+    const char *chain;		/* ABC filename for chaining */
+    const char *filename;	/* Input filename for error messages */
 };
 
 #define MAX_ADDR 65536
@@ -60,7 +62,7 @@ static inline uint16_t letohs(uint16_t v)
 FILE *open_file(const char *filename, const char *mode);
 int close_file(FILE * f);
 size_t read_file(void *buf, size_t buflen, const char *filename);
-int readihex(struct bindata *in, const char *filename);
+int readihex(struct bindata *in, FILE *f);
 
 void read_reloc_file(struct bindata *in, const char *filename);
 void push_reloc(struct bindata *in, uint16_t reloc);

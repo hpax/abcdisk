@@ -35,7 +35,7 @@ struct elf_image {
     bool move_ok;
 };
 
-int read_z80_elf(struct bindata *in, FILE *f, const char *name);
+int read_z80_elf(struct bindata *in, FILE *f);
 int elf_bac_payload(struct bindata *in, bool abc800, uint8_t **payload,
 		    size_t *size, unsigned int *entry);
 
