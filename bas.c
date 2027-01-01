@@ -1,3 +1,5 @@
+/* Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com> */
+
 #include "compiler.h"
 #include "bin2abc.h"
 
@@ -29,7 +31,7 @@ int writebas(FILE *out, struct bindata *in)
 
             if (buf_len &&
                 (n >= COMPRESS_RUN ||
-		 addr != nextaddr || buf_len > MAXLINE-5)) {
+		 buf_len > MAXLINE-5)) {
 		buf[buf_len++] = '\n';
 		fwrite(buf, 1, buf_len, out);
 		buf_len = 0;
@@ -50,6 +52,13 @@ int writebas(FILE *out, struct bindata *in)
 				    ",%d%%", c);
 		nextaddr = addr + 1;
 	    }
+	} else {
+	    if (buf_len) {
+		buf[buf_len++] = '\n';
+		fwrite(buf, 1, buf_len, out);
+		buf_len = 0;
+	    }
+	    nextaddr = addr + 1;
 	}
     }
 

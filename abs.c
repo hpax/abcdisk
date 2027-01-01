@@ -1,3 +1,5 @@
+/* Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com> */
+
 #include "compiler.h"
 #include "bin2abc.h"
 
@@ -83,7 +85,7 @@ int writeabs(FILE *out, struct bindata *in)
                 if (addr != nextaddr) {
                     int padding = addr - nextaddr;
                     if (padding <= (int)sizeof(struct abs_data_hdr) + 1 &&
-                        padding <= spaceinrecord - MINSPACE + 1) {
+                        buf_len + padding <= spaceinrecord - MINSPACE) {
                         /* Short stretch of nothing. Just convert it to zero. */
                         memset(buf + buf_len, 0, padding);
                         buf_len += padding;
@@ -92,7 +94,7 @@ int writeabs(FILE *out, struct bindata *in)
                     }
                 }
 
-                if (spaceinrecord < buf_len - MINSPACE)
+                if (buf_len > spaceinrecord - MINSPACE)
                     newheader = true;   /* Can't fit at least one more byte */
 
                 if (newheader) {
