@@ -1,5 +1,3 @@
-# Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
-
 MAKEFLAGS	+= Rr
 
 top_srcdir      = @top_srcdir@
@@ -53,7 +51,7 @@ EXTRA_PROGS     = @EXTRA_PROGS@
 asmsrc   = $(top_srcdir)/asm/src
 asmbuild = asm/build
 asmobj   = asm/obj
-DIRS     = . clib $(asmobj)
+DIRS     = . clib $(asmobj) $(asmbuild)
 
 ASM    = $(wildcard $(asmsrc)/*.asm)
 ASMINC = $(wildcard $(asmsrc)/*.inc)
@@ -100,26 +98,29 @@ $(asmobj)/%.c $(asmobj)/%.h &: $(asmbuild)/%.bin $(asmbuild)/%.sym \
 $(asmobj)/%.$(O): $(asmobj)/%.c $(asmobj)/%.h | $(asmobj)
 	$(CC) $(CFLAGS) -c -o $@ $<
 
-$(ASMLIB): $(ASMO) | $(asmobj)
-	$(RM_F) '$@'
-	$(AR) qc '$@' $(ASMO)
-	$(RANLIB) '$@'
+$(ASMLIB): $(ASMO) $(FORASM) | $(asmobj)
 
 %.$(O): %.c $(HDRS)
 	$(CC) $(CFLAGS) -c -o $@ $<
 
+ABCLIB = abclib.$(A)
 LIBOBJ = mangle.$(O) unmangle.$(O) \
 	util.$(O) formats.$(O) abcfile.$(O) \
 	ihex.$(O) abs.$(O) bas.$(O) relocs.$(O) \
-	elfread.$(O) elfbac.$(O) \
-	bac80.$(O) bac800.$(O) \
-	clib/dirent.$(O) clib/strdup.$(O)
+	elfread.$(O) clib/dirent.$(O) clib/strdup.$(O)
 
-ABCLIB = abclib.$(A)
+$(ABCLIB) : $(LIBOBJ)
 
-$(ABCLIB): $(LIBOBJ)
+# These library objects depend on Z80 assembly files
+ALOBJ = bac80.$(O) bac800.$(O) elfbac.$(O)
+ALLIB  = allib.$(A)
+
+$(ALOBJ) : $(ASMH)
+$(ALLIB) : $(ALOBJ)
+
+%.$(A) :
 	$(RM_F) '$@'
-	$(AR) qc '$@' $(LIBOBJ)
+	$(AR) qc '$@' $^
 	$(RANLIB) '$@'
 
 clib/dirent.$(O): | clib
@@ -129,19 +130,19 @@ clib/strdup.$(O): | clib
 %$(X): %.$(O) $(ABCLIB)
 	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
 
-bin2abc$(X): $(ASMLIB)
+bin2abc$(X): $(ALLIB) $(ASMLIB)
 
-bac80.$(O) bac800.$(O) elfbac.$(O): $(ASMH)
-bac80.$(O) elfbac.$(O): $(asmsrc)/elfload.inc
 bin2abc.$(O) elfread.$(O): $(wildcard $(srcdir)/elf/*.h)
 
-CLEANEXT = .$(O) .o .s .i .bak '~' .lis .lst .def .sym .err
-CLEANPAT = $(patsubst %,*%,$(CLEANEXT)) \\\#*
+CLEANPAT = *.$(O) *.$(A) *.o *.a *.s *.i *.bak *~ \
+	   *.bin *.elf *.lis *.lst *.def *.sym *.err \
+	   .\\\#* \\\#*
+CLEANIND = $(patsubst %,"$$d"/%,$(CLEANPAT))
 
 clean:
-	-$(RM_F) $(EXE) $(ABCLIB) $(ASMLIB)
+	-$(RM_F) $(EXE)
 	-for d in $(DIRS); do \
-		test -d $${d} && $(RM_F) $(CLEANPAT) ; \
+		if test -d "$$d"; then $(RM_F) $(CLEANIND) ; fi \
 	done
 
 confclean:
