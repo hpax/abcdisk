@@ -17,6 +17,9 @@ enum file_type {
     INPUT_IHEX,
     INPUT_ELF
 };
+static const char * const format_option[] = {
+    NULL, "--binary", "--ihex", "--elf"
+};
 
 FILE *open_file(const char *filename, const char *mode)
 {
@@ -118,8 +121,8 @@ static int read_input(struct bindata *in, const char *filename,
 	    input = INPUT_BINARY;
 
 	if (fseek(f, 0, SEEK_SET)) {
-	    fprintf(stderr, "%s: %s: %s\n",
-		    program_name, filename, strerror(errno));
+	    fprintf(stderr, "%s: %s: not seekable, need explicit format option (%s)\n",
+		    program_name, filename, format_option[input]);
 	    close_file(f);
 	    return -1;
 	}
