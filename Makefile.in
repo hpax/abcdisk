@@ -133,11 +133,6 @@ bac80.$(O) bac800.$(O) elfbac.$(O): $(ASMH)
 bac80.$(O) elfbac.$(O): $(asmsrc)/elfload.inc
 bin2abc.$(O) elfread.$(O): $(wildcard $(srcdir)/elf/*.h)
 
-bin2abc$(X): bin2abc.$(O) ihex.$(O) abs.$(O) bas.$(O) relocs.$(O) \
-		elfread.$(O) elfbac.$(O) \
-		bac80.$(O) bac800.$(O) mangle.$(O) $(ASMLIB)
-	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
-
 CLEANEXT = .$(O) .o .s .i .bak '~' .lis .lst .def .sym .err
 CLEANPAT = $(patsubst %,*%,$(CLEANEXT)) \\\#*
 
